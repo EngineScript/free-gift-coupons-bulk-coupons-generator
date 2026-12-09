@@ -34,6 +34,10 @@
         </testsuite>
     </testsuites>
 
+    <extensions>
+        <bootstrap class="FGCBG_Plugin_File_Load_Extension"/>
+    </extensions>
+
     <source>
         <include>
             <file>free-gift-bulk-coupon-generator.php</file>
