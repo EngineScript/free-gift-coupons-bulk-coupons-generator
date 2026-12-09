@@ -23,6 +23,7 @@ if ( ! defined( 'DAY_IN_SECONDS' ) ) {
 // The admin script tests load this file without PHPUnit, to render the page.
 if ( class_exists( \PHPUnit\Framework\TestCase::class ) ) {
 	require_once __DIR__ . '/FgcbgTestCase.php';
+	require_once __DIR__ . '/PluginFileLoadExtension.php';
 }
 
 /**
@@ -1191,7 +1192,8 @@ if ( ! function_exists( 'wc_get_logger' ) ) {
 }
 
 // PluginFileLoadTest loads the plugin file itself, in a separate process, so that coverage records
-// the file's top-level code. Its class setup sets this variable, which that process inherits.
+// the file's top-level code. FGCBG_Plugin_File_Load_Extension sets this variable while that class
+// runs, and its processes inherit it.
 if ( false === getenv( 'FGCBG_TEST_DEFER_PLUGIN_LOAD' ) ) {
 	require dirname( __DIR__ ) . '/free-gift-bulk-coupon-generator.php';
 }

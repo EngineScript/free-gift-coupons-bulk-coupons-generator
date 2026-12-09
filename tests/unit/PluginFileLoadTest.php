@@ -10,30 +10,11 @@ use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 
 /**
  * The bootstrap loads the plugin file before coverage starts. This test loads it in a separate
- * process instead, where the bootstrap skips it (see FGCBG_TEST_DEFER_PLUGIN_LOAD), so coverage
- * records the file's top-level code.
+ * process instead, where the bootstrap skips it (see FGCBG_TEST_DEFER_PLUGIN_LOAD, which
+ * FGCBG_Plugin_File_Load_Extension sets while this class runs), so coverage records the file's
+ * top-level code.
  */
 final class PluginFileLoadTest extends FGCBG_Test_Case {
-
-	/**
-	 * Tell the bootstrap of the separate process not to load the plugin file.
-	 *
-	 * @return void
-	 */
-	public static function setUpBeforeClass(): void {
-		parent::setUpBeforeClass();
-		putenv( 'FGCBG_TEST_DEFER_PLUGIN_LOAD=1' );
-	}
-
-	/**
-	 * Remove the variable, so later processes load the plugin file as usual.
-	 *
-	 * @return void
-	 */
-	public static function tearDownAfterClass(): void {
-		putenv( 'FGCBG_TEST_DEFER_PLUGIN_LOAD' );
-		parent::tearDownAfterClass();
-	}
 
 	#[RunInSeparateProcess]
 	#[PreserveGlobalState( false )]
