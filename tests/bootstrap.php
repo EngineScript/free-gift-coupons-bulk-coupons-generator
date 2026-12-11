@@ -634,11 +634,23 @@ if ( ! function_exists( 'add_submenu_page' ) ) {
 	/**
 	 * Record submenu pages.
 	 *
-	 * @return string
+	 * Returns the hook suffix a test chose, or else the one WordPress gives
+	 * the page: under Marketing it is named after that menu, and under any
+	 * other menu the generator screen's WooCommerce suffix stands in.
+	 *
+	 * @return string|false
 	 */
 	function add_submenu_page() {
-		$GLOBALS['fgcbg_test_submenu_pages'][] = func_get_args();
-		return 'woocommerce_page_free-gift-bulk-coupon-generator';
+		$arguments                             = func_get_args();
+		$GLOBALS['fgcbg_test_submenu_pages'][] = $arguments;
+
+		if ( array_key_exists( 'fgcbg_test_submenu_page_result', $GLOBALS ) ) {
+			return $GLOBALS['fgcbg_test_submenu_page_result'];
+		}
+
+		return 'woocommerce-marketing' === $arguments[0]
+			? 'marketing_page_' . $arguments[4]
+			: 'woocommerce_page_free-gift-bulk-coupon-generator';
 	}
 }
 
@@ -1075,9 +1087,9 @@ if ( ! class_exists( 'WC_Coupon' ) ) {
 		}
 
 		/**
-		 * Set expiry timestamp.
+		 * Record the expiry as given: a timestamp, a date string, or null.
 		 *
-		 * @param int $date_expires Expiry timestamp.
+		 * @param int|string|null $date_expires Expiry timestamp, date, or null.
 		 * @return void
 		 */
 		public function set_date_expires( $date_expires ) {

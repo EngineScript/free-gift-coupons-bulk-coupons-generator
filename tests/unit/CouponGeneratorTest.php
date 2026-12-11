@@ -76,7 +76,7 @@ final class CouponGeneratorTest extends FGCBG_Test_Case {
 		$this->assertSame( 'free_gift', $coupon->get_discount_type() );
 		$this->assertTrue( $coupon->get_prop( 'individual_use' ) );
 		$this->assertSame( 1, $coupon->get_prop( 'usage_limit' ) );
-		$this->assertSame( DAY_IN_SECONDS + ( 365 * DAY_IN_SECONDS ), $coupon->get_prop( 'date_expires' ) );
+		$this->assertNull( $coupon->get_prop( 'date_expires' ), 'Coupons do not expire by default, as in WooCommerce.' );
 		$this->assertSame( array( 123, 456 ), $coupon->get_meta( '_fgcbg_product_ids' ) );
 		$this->assertTrue( $coupon->get_meta( '_fgcbg_generated' ) );
 		$this->assertSame( $expected_generation_date, $coupon->get_meta( '_fgcbg_generation_date' ) );
@@ -330,6 +330,124 @@ final class CouponGeneratorTest extends FGCBG_Test_Case {
 			$this->assertGreaterThan( $latest - DAY_IN_SECONDS, $stored, sprintf( 'Expiry for %s days.', $days ) );
 			$this->assertSame( '9999', gmdate( 'Y', $stored ) );
 		}
+	}
+
+	/**
+	 * A chosen expiry date is passed to WooCommerce as it is, which reads it as
+	 * 00:00 on that date in the site's time zone, as on its own coupon screen.
+	 */
+	public function test_expiry_date_is_passed_to_woocommerce_as_it_is(): void {
+		$this->set_test_current_time( '2026-12-10 12:00:00' );
+
+		$result = ( new FGCBG_Coupon_Generator() )->generate_coupon_batch( array( 123 ), 2, '', null, '2027-01-31' );
+
+		$this->assertSame( 2, $result['generated'] );
+		$this->assertSame( '2027-01-31', $this->get_test_coupon( 0 )->get_prop( 'date_expires' ) );
+		$this->assertSame( '2027-01-31', $this->get_test_coupon( 1 )->get_prop( 'date_expires' ) );
+		$this->assertSame( 1, ( new FGCBG_Coupon_Generator() )->generate_coupons( array( 123 ), 1, '', null, '2027-02-01' ) );
+		$this->assertSame( '2027-02-01', $this->get_test_coupon( 2 )->get_prop( 'date_expires' ) );
+	}
+
+	/**
+	 * A chosen date takes the place of the expiry filter, which is not asked.
+	 */
+	public function test_expiry_date_takes_the_place_of_the_expiry_filter(): void {
+		$this->set_test_current_time( '2026-12-10 12:00:00' );
+		$calls = 0;
+		add_filter(
+			'fgcbg_coupon_expiry_days',
+			static function () use ( &$calls ) {
+				++$calls;
+
+				return 30;
+			}
+		);
+
+		try {
+			( new FGCBG_Coupon_Generator() )->generate_coupon_batch( array( 123 ), 1, '', null, '2027-01-31' );
+			$this->assertSame( 0, $calls );
+
+			( new FGCBG_Coupon_Generator() )->generate_coupon_batch( array( 123 ), 1 );
+			$this->assertSame( 1, $calls );
+		} finally {
+			$this->remove_test_hooks( array( 'fgcbg_coupon_expiry_days' ) );
+		}
+
+		$this->assertSame( '2027-01-31', $this->get_test_coupon( 0 )->get_prop( 'date_expires' ) );
+		$this->assertSame( strtotime( '2026-12-10 12:00:00 UTC' ) + ( 30 * DAY_IN_SECONDS ), $this->get_test_coupon( 1 )->get_prop( 'date_expires' ) );
+	}
+
+	/**
+	 * An expiry date is usable from tomorrow to the last day of the year 9999,
+	 * written exactly as YYYY-MM-DD; an empty string means no expiry.
+	 */
+	public function test_expiry_dates_that_can_and_cannot_be_used(): void {
+		$this->set_test_current_time( '2026-12-10 12:00:00' );
+		$expiry = new FGCBG_Coupon_Expiry();
+		$cases  = array(
+			''                 => true,
+			'2026-12-11'       => true,
+			'2028-02-29'       => true,
+			'9999-12-31'       => true,
+			'2026-12-10'       => false,
+			'2026-12-09'       => false,
+			'2027-02-29'       => false,
+			'2027-13-01'       => false,
+			'2027-1-05'        => false,
+			'27-01-05'         => false,
+			' 2027-01-05'      => false,
+			'2027-01-05 '      => false,
+			'2027-01-05T00:00' => false,
+			'2027/01/05'       => false,
+			'10000-01-01'      => false,
+			'+2027-01-05'      => false,
+			'tomorrow'         => false,
+		);
+
+		$this->assertSame( '2026-12-11', $expiry->get_earliest_date() );
+
+		foreach ( $cases as $date => $usable ) {
+			$this->assertSame( $usable, $expiry->is_usable_date( (string) $date ), sprintf( 'Date "%s".', $date ) );
+		}
+	}
+
+	/**
+	 * A date that cannot be used creates nothing, rather than coupons that never expire.
+	 */
+	public function test_unusable_expiry_date_creates_no_coupons(): void {
+		$this->set_test_current_time( '2026-12-10 12:00:00' );
+		$fired = 0;
+		add_action(
+			'fgcbg_before_coupon_generation',
+			static function () use ( &$fired ) {
+				++$fired;
+			}
+		);
+
+		foreach ( array( '2026-12-10', '2027-02-30', 'soon' ) as $date ) {
+			$result = ( new FGCBG_Coupon_Generator() )->generate_coupon_batch( array( 123 ), 3, '', null, $date );
+
+			$this->assertSame(
+				array(
+					'generated' => 0,
+					'codes'     => array(),
+				),
+				$result,
+				$date
+			);
+		}
+
+		$this->assertSame( array(), $this->get_test_coupons() );
+		$this->assertSame( 0, $fired );
+	}
+
+	/**
+	 * The earliest expiry date follows the calendar across the end of a year.
+	 */
+	public function test_earliest_expiry_date_is_tomorrow(): void {
+		$this->set_test_current_time( '2026-12-31 23:30:00' );
+
+		$this->assertSame( '2027-01-01', ( new FGCBG_Coupon_Expiry() )->get_earliest_date() );
 	}
 
 	/**

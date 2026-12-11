@@ -127,16 +127,23 @@ final class GeneratorLimitsTest extends FGCBG_Test_Case {
 	}
 
 	/**
-	 * An expiry filtered to zero or less becomes one day.
+	 * An expiry filtered to less than one day, or to a value with no integer
+	 * form, means no expiry; one day is the shortest expiry.
 	 */
-	public function test_expiry_is_at_least_one_day(): void {
-		foreach ( array( 0, -30 ) as $days ) {
+	public function test_expiry_below_one_day_means_no_expiry(): void {
+		foreach ( array( 0, -30, null, 'many', array( 30 ), 0.9 ) as $position => $days ) {
 			$this->clear_test_coupons();
 			$this->filter_returns( 'fgcbg_coupon_expiry_days', $days );
 			$this->generate_strictly( 1 );
 
-			$this->assertSame( 2 * DAY_IN_SECONDS, $this->get_test_coupon()->get_prop( 'date_expires' ), (string) $days );
+			$this->assertNull( $this->get_test_coupon()->get_prop( 'date_expires' ), sprintf( 'Case %d.', $position ) );
 		}
+
+		$this->clear_test_coupons();
+		$this->filter_returns( 'fgcbg_coupon_expiry_days', 1 );
+		$this->generate_strictly( 1 );
+
+		$this->assertSame( 2 * DAY_IN_SECONDS, $this->get_test_coupon()->get_prop( 'date_expires' ) );
 	}
 
 	/**

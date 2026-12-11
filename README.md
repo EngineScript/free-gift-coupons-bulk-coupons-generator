@@ -22,6 +22,7 @@ A WordPress plugin for generating bulk free gift coupons that work specifically 
 - **Multi-Product Support**: Select one product or up to 20 products as free gifts
 - **Custom Prefixes**: Add a prefix of up to 8 letters and digits to your coupon codes (for example, `gift` gives codes such as `giftk7m2p9x4wq3n`)
 - **Generated Code Export**: Displays generated codes one per line, ready to select and copy, and downloads them as a `.txt` file or a `.csv` file (one code per row, no heading row)
+- **Optional Expiry Date**: Coupons do not expire unless you choose an expiry date, as with coupons created in WooCommerce
 - **Bulk Generation**: Generate up to 100 coupons per run. The server limits each request to 100 coupons; it does not limit how many runs a user starts
 - **Proper Data Structure**: Creates `$gift_info` arrays with the correct product and variation ID mapping
 - **Security**: Nonce and capability checks on every request, sanitized input, and escaped output
@@ -42,25 +43,26 @@ A WordPress plugin for generating bulk free gift coupons that work specifically 
 2. In WordPress, go to **Plugins > Add New Plugin > Upload Plugin** and upload the zip file, or extract it into your `/wp-content/plugins/` directory
 3. Activate the plugin through the 'Plugins' menu in WordPress
 4. Make sure you have the **Free Gift Coupons for WooCommerce** plugin installed and activated
-5. Navigate to **WooCommerce > Coupon Generator** to start using the plugin
+5. Navigate to **WooCommerce > Coupon Generator** or **Marketing > Coupon Generator** to start using the plugin
 
 Install from the release zip file, not from a copy of the repository. The repository also holds tests, analyzer stubs, and development tooling that do not belong on a live site.
 
 ## Usage
 
-1. Go to **WooCommerce > Coupon Generator** in your WordPress admin. A user who can publish coupons but cannot open the WooCommerce menu finds it at **Coupons > Coupon Generator**
+1. Go to **WooCommerce > Coupon Generator** in your WordPress admin. WooCommerce also lists its coupons under **Marketing**, so the generator is at **Marketing > Coupon Generator** too. A user who can publish coupons but cannot open the WooCommerce menu finds it at **Coupons > Coupon Generator**
 2. Search and select one or more products (up to 20) you want to give as free gifts
 3. Enter the number of coupons to generate (1-100)
 4. Optionally add a custom prefix and change the random code length (8-24 characters, 12 by default)
-5. Click "Generate Free Gift Coupons" and watch the progress bar
-6. Copy the generated codes from the page or download them as a `.txt` or `.csv` file
+5. Optionally choose an expiry date. Leave it empty for coupons that do not expire
+6. Click "Generate Free Gift Coupons" and watch the progress bar
+7. Copy the generated codes from the page or download them as a `.txt` or `.csv` file
 
 ## Generated Coupon Features
 
 - **Unique Codes**: Each coupon gets a random code of lower-case letters and digits, checked against existing coupons before it is saved. Look-alike characters (`i`, `l`, `o`, `0`, `1`) are left out. WooCommerce accepts coupon codes in any letter case
 - **One-time Use**: Each coupon can only be used once
 - **Individual Use**: Coupons cannot be combined with other coupons
-- **Auto-expiration**: Coupons expire after 365 days by default
+- **Optional Expiry**: Coupons do not expire by default. With an expiry date, they expire at 00:00 on that date in the site's time zone, as WooCommerce coupons do. The earliest date is tomorrow and the latest is December 31, 9999
 - **Descriptions**: Each coupon's description names its gift products
 
 ## Security Features
@@ -85,6 +87,7 @@ free-gift-bulk-coupon-generator/
 |   |-- class-fgcbg-admin-assets.php        # Admin asset loading and script data
 |   |-- class-fgcbg-admin-page.php          # Admin page rendering
 |   |-- class-fgcbg-ajax-handler.php        # AJAX request handling
+|   |-- class-fgcbg-coupon-expiry.php       # Coupon expiry rules
 |   |-- class-fgcbg-coupon-generator.php    # Coupon generation logic
 |   |-- class-fgcbg-dependencies.php        # Dependency checks
 |   `-- class-fgcbg-plugin.php              # Main plugin orchestration
@@ -113,16 +116,16 @@ The admin screen sends one run as several requests of 10 coupons, so the first t
 #### Filters
 
 - `fgcbg_coupon_code_length` - Filter the random portion length of generated coupon codes (default: 12, bounds: 8-24). Arguments: the requested length (`int`) and the length as passed by the caller (`int|null`)
-- `fgcbg_coupon_expiry_days` - Filter the number of days until coupon expiry (default: 365, minimum: 1). There is no maximum in days, as WooCommerce has none; a value that would put the expiry after the year 9999, the latest year WooCommerce's coupon screen accepts, is lowered to that year
+- `fgcbg_coupon_expiry_days` - Filter the number of days until coupon expiry when no expiry date was chosen (default: 0, no expiry). A value below 1 means the coupons do not expire. An expiry date chosen on the generator screen, or passed to the generator, takes the place of this filter. There is no maximum in days, as WooCommerce has none; a value that would put the expiry after the year 9999, the latest year WooCommerce's coupon screen accepts, is lowered to that year
 - `fgcbg_max_coupons_per_batch` - Filter the maximum number of coupons one request can create (default: 100). Requests from the admin screen are also limited to 100 by the request handler, so a higher value only affects code that calls the generator class directly
 
 ### Code Example
 
 ```php
 /**
- * Customize coupon expiry to 30 days.
+ * Make coupons expire after 30 days when no expiry date was chosen.
  *
- * @param int $days Default expiry days.
+ * @param int $days Default expiry days (0, no expiry).
  * @return int
  */
 function my_custom_coupon_expiry( $days ) {

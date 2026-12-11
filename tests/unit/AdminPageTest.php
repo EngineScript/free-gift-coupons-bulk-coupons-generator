@@ -34,6 +34,7 @@ final class AdminPageTest extends TestCase {
 				'number_of_coupons',
 				'coupon_prefix',
 				'coupon_code_length',
+				'coupon_expiry_date',
 				'fgcbg-config-error',
 				'fgcbg-progress',
 				'fgcbg-progress-bar',
@@ -62,6 +63,31 @@ final class AdminPageTest extends TestCase {
 		$this->assertStringContainsString( 'min="' . FGCBG_Coupon_Generator::MIN_CODE_LENGTH . '"', $html );
 		$this->assertStringContainsString( 'max="' . FGCBG_Coupon_Generator::MAX_CODE_LENGTH . '"', $html );
 		$this->assertStringContainsString( 'value="' . FGCBG_Coupon_Generator::DEFAULT_CODE_LENGTH . '"', $html );
+	}
+
+	/**
+	 * The expiry date is an optional date field, empty by default, from tomorrow to the year 9999.
+	 */
+	public function test_expiry_date_field_is_optional_and_empty(): void {
+		$GLOBALS['fgcbg_test_current_time'] = '2026-12-10 12:00:00';
+
+		try {
+			$html = $this->render_page();
+		} finally {
+			unset( $GLOBALS['fgcbg_test_current_time'] );
+		}
+
+		$this->assertSame( 1, preg_match( '/<input type="date" name="coupon_expiry_date" id="coupon_expiry_date"[^>]*>/', $html, $matches ) );
+		$field = $matches[0];
+
+		$this->assertStringContainsString( 'min="2026-12-11"', $field );
+		$this->assertStringContainsString( 'max="' . FGCBG_Coupon_Expiry::LATEST_DATE . '"', $field );
+		$this->assertStringContainsString( 'aria-describedby="coupon-expiry-date-description"', $field );
+		$this->assertStringNotContainsString( 'value=', $field );
+		$this->assertStringNotContainsString( 'required', $field );
+		$this->assertStringContainsString( 'Leave it empty for coupons that do not expire.', $html );
+		$this->assertStringContainsString( 'Coupons do not expire unless you set an expiry date', $html );
+		$this->assertStringNotContainsString( '1 year', $html );
 	}
 
 	/**

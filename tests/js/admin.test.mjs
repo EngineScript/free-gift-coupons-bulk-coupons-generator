@@ -520,7 +520,7 @@ test( 'every field has a label, and every label and description reference resolv
 	const { document } = view;
 	const fields = [ ...document.querySelectorAll( '.wrap select, .wrap input, .wrap textarea' ) ];
 
-	assert.equal( fields.length, 5 );
+	assert.equal( fields.length, 6 );
 
 	for ( const field of fields ) {
 		const labelled = document.querySelectorAll( `label[for="${ field.id }"]` ).length === 1 || field.hasAttribute( 'aria-labelledby' );
@@ -678,6 +678,40 @@ test( 'a count or a code length outside its range is refused on submit', async (
 	}
 } );
 
+test( 'an expiry date outside the field\'s range, or one the browser cannot read, is refused on submit', async () => {
+	const { min, max } = ( await loadPage() ).expiryDate;
+	const cases = [
+		[ 'before the earliest date', ( field ) => {
+			field.value = '1970-01-01';
+		} ],
+		[ 'after the latest date', ( field ) => {
+			field.value = '10000-01-01';
+		} ],
+		[ 'unreadable', ( field ) => {
+			Object.defineProperty( field, 'validity', { value: { badInput: true } } );
+		} ],
+	];
+
+	assert.equal( min, '1970-01-02', 'Tomorrow on the test clock, as the server rendered it.' );
+	assert.equal( max, '9999-12-31' );
+
+	for ( const [ label, setDate ] of cases ) {
+		view?.close();
+		view = await loadPage();
+		selectProducts( view, [ '123' ] );
+		setDate( view.expiryDate );
+		submitForm( view );
+
+		assert.deepEqual( notices( view, 'error' ), [ config.expiry_date_invalid ], label );
+		assert.equal( view.expiryDate.getAttribute( 'aria-invalid' ), 'true', label );
+		assert.equal( view.document.activeElement, view.expiryDate, label );
+		assert.equal( view.requests.length, 0, label );
+	}
+
+	setField( view, view.expiryDate, '2030-06-15', [ 'change' ] );
+	assert.equal( view.expiryDate.hasAttribute( 'aria-invalid' ), false, 'Changing the date clears the mark.' );
+} );
+
 test( 'several invalid fields are reported together, all are marked, and the first gets focus', async () => {
 	view = await loadPage();
 	setField( view, view.count, '0' );
@@ -735,6 +769,26 @@ test( 'a valid form is submitted by the script, with the session and a JSON answ
 	assert.equal( view.requests[ 0 ].url, config.ajax_url );
 	assert.equal( view.requests[ 0 ].credentials, 'same-origin' );
 	assert.equal( view.requests[ 0 ].accept, 'application/json' );
+} );
+
+test( 'the expiry date is empty unless chosen, and every request of a run carries it', async () => {
+	view = await loadPage( { responses: [ okResponse( 1 ) ] } );
+	selectProducts( view, [ '123' ] );
+	setField( view, view.count, '1' );
+	submitForm( view );
+	await waitForRun( view );
+
+	assert.equal( view.requests[ 0 ].body.coupon_expiry_date, '', 'No date means coupons that do not expire.' );
+
+	view.close();
+	view = await loadPage( { responses: [ okResponse( 10 ), okResponse( 5, 10 ) ] } );
+	selectProducts( view, [ '123' ] );
+	setField( view, view.count, '15' );
+	setField( view, view.expiryDate, '2030-06-15', [ 'change' ] );
+	submitForm( view );
+	await waitForRun( view );
+
+	assert.deepEqual( view.requests.map( ( request ) => request.body.coupon_expiry_date ), [ '2030-06-15', '2030-06-15' ] );
 } );
 
 test( 'while a run is under way the form is busy, progress shows, and the earlier result is put away', async () => {

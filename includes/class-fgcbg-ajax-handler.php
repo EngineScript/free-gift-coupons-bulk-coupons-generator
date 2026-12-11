@@ -35,9 +35,11 @@ final readonly class FGCBG_Ajax_Handler {
 	 * Constructor.
 	 *
 	 * @since 1.6.0
+	 * @since 1.10.0 Adds the expiry rules.
 	 * @param FGCBG_Coupon_Generator $generator Coupon generator.
+	 * @param FGCBG_Coupon_Expiry    $expiry    Expiry rules.
 	 */
-	public function __construct( private FGCBG_Coupon_Generator $generator ) {
+	public function __construct( private FGCBG_Coupon_Generator $generator, private FGCBG_Coupon_Expiry $expiry = new FGCBG_Coupon_Expiry() ) {
 	}
 
 	/**
@@ -56,6 +58,8 @@ final readonly class FGCBG_Ajax_Handler {
 	 * after the nonce and capability checks.
 	 *
 	 * @since 1.6.0
+	 * @since 1.10.0 Reads the optional `coupon_expiry_date` (YYYY-MM-DD) and
+	 *               refuses a date that cannot be used.
 	 * @SuppressWarnings("PHPMD.Superglobals")
 	 */
 	public function generate_batch(): never {
@@ -80,10 +84,12 @@ final readonly class FGCBG_Ajax_Handler {
 		$batch_size    = $this->to_batch_size( isset( $_POST['batch_size'] ) ? wp_unslash( $_POST['batch_size'] ) : null ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Passed through absint() in to_batch_size() after a string check.
 		$coupon_prefix = $this->to_text( isset( $_POST['coupon_prefix'] ) ? wp_unslash( $_POST['coupon_prefix'] ) : '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Passed through sanitize_text_field() in to_text() after a string check.
 		$code_length   = $this->to_code_length( isset( $_POST['coupon_code_length'] ) ? wp_unslash( $_POST['coupon_code_length'] ) : null ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Passed through absint() in to_code_length() after a string check.
+		$expiry_date   = $this->to_text( wp_unslash( $_POST['coupon_expiry_date'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Passed through sanitize_text_field() in to_text() after a string check.
 
 		$this->require_usable_products( $product_ids );
+		$this->require_usable_expiry_date( $expiry_date );
 
-		$result = $this->generator->generate_coupon_batch( $product_ids, $batch_size, $coupon_prefix, $code_length );
+		$result = $this->generator->generate_coupon_batch( $product_ids, $batch_size, $coupon_prefix, $code_length, $expiry_date );
 
 		if ( $result['generated'] < 1 ) {
 			wp_send_json_error(
@@ -155,6 +161,21 @@ final readonly class FGCBG_Ajax_Handler {
 
 		if ( ! $this->generator->are_products_usable( $product_ids ) ) {
 			wp_send_json_error( [ 'message' => __( 'One or more selected products are not available. Remove any product that is in the trash or has been deleted, then try again.', 'free-gift-bulk-coupon-generator' ) ], 400 );
+		}
+	}
+
+	/**
+	 * End the request with an error unless the expiry date can be used.
+	 *
+	 * A date that cannot be read is refused rather than ignored, so a mistyped
+	 * date never yields coupons that do not expire.
+	 *
+	 * @since 1.10.0
+	 * @param string $expiry_date Requested expiry date, or an empty string for none.
+	 */
+	private function require_usable_expiry_date( string $expiry_date ): void {
+		if ( ! $this->expiry->is_usable_date( $expiry_date ) ) {
+			wp_send_json_error( [ 'message' => __( 'Please enter an expiry date after today, or leave the expiry date empty for coupons that do not expire.', 'free-gift-bulk-coupon-generator' ) ], 400 );
 		}
 	}
 
