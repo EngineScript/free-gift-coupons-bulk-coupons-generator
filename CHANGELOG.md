@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Copy Codes Button**: A **Copy codes** button beside the downloads copies every generated code to the clipboard, one code per line, and confirms it beside the button and to screen readers. The browser's Clipboard API needs a secure (HTTPS) page and may refuse; then the codes are selected in their field and the message says to press Ctrl+C (Command+C on a Mac).
+
 ## [1.10.0] - 2026-12-11
 
 ### Added

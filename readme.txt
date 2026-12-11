@@ -27,7 +27,7 @@ Key features:
 * **Proper Data Structure**: Creates `$gift_info` arrays with correct product and variation ID mapping
 * **Custom Prefixes**: Add alphanumeric prefixes to coupon codes for easy organization
 * **Optional Expiry Date**: Coupons do not expire unless you choose an expiry date, as with coupons created in WooCommerce
-* **Generated Code Export**: View generated codes one per line, ready to select and copy, and download them as a `.txt` file or a `.csv` file (one code per row, no heading row)
+* **Generated Code Export**: View generated codes one per line, copy them all to the clipboard with one button, and download them as a `.txt` file or a `.csv` file (one code per row, no heading row)
 * **Security First**: CSRF protection, input sanitization, output escaping, and capability checks
 * **User-Friendly Interface**: Clean, responsive admin interface with real-time validation
 * **Batch Processing**: Coupons are generated in requests of 10
@@ -115,6 +115,12 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 == Changelog ==
+
+= Unreleased =
+
+**Added:**
+
+* A Copy codes button beside the downloads copies every generated code to the clipboard. Where the browser does not allow copying, the codes are selected so they can be copied with the keyboard.
 
 = 1.10.0 =
 

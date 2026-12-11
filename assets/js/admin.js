@@ -13,6 +13,8 @@
 	const selectors = Object.freeze( {
 		codeLength: '#coupon_code_length',
 		configError: '#fgcbg-config-error',
+		copyCodes: '#fgcbg-copy-codes',
+		copyStatus: '#fgcbg-copy-status',
 		couponCount: '#number_of_coupons',
 		downloadCsv: '#fgcbg-download-csv',
 		downloadTxt: '#fgcbg-download-txt',
@@ -34,6 +36,9 @@
 
 	/** Coupon totals above this show a caution beside the field. */
 	const CAUTION_ABOVE = 50;
+
+	/** Milliseconds the confirmation beside the copy button stays visible. */
+	const COPY_STATUS_DURATION = 4000;
 
 	/**
 	 * Files the generated codes can be downloaded as, one code per line.
@@ -154,6 +159,8 @@
 			this.elements = Object.freeze( {
 				codeLength: document.querySelector( selectors.codeLength ),
 				configError: document.querySelector( selectors.configError ),
+				copyCodes: document.querySelector( selectors.copyCodes ),
+				copyStatus: document.querySelector( selectors.copyStatus ),
 				couponCount: document.querySelector( selectors.couponCount ),
 				downloadCsv: document.querySelector( selectors.downloadCsv ),
 				downloadTxt: document.querySelector( selectors.downloadTxt ),
@@ -172,6 +179,7 @@
 			// Kept as a property so the same function can be added and removed.
 			this.onBeforeUnload = ( event ) => this.warnBeforeUnload( event );
 			this.submitButtonHadFocus = false;
+			this.copyStatusTimer = 0;
 		}
 
 		/** Bootstrap all event bindings. */
@@ -210,6 +218,7 @@
 			this.elements.couponCount?.addEventListener( 'input', () => this.updateCountWarning() );
 			this.elements.couponCount?.addEventListener( 'change', () => this.normalizeCouponCount() );
 			this.elements.codeLength?.addEventListener( 'change', () => this.normalizeCodeLength() );
+			this.elements.copyCodes?.addEventListener( 'click', () => void this.copyGeneratedCodes() );
 			this.elements.downloadTxt?.addEventListener( 'click', () => this.downloadGeneratedCodes( 'txt' ) );
 			this.elements.downloadCsv?.addEventListener( 'click', () => this.downloadGeneratedCodes( 'csv' ) );
 		}
@@ -282,6 +291,7 @@
 			this.setProgressVisible( true );
 			this.setResultsVisible( false );
 			this.clearGeneratedCodes();
+			this.setCopyStatus( '', false );
 			this.updateProgress( 0 );
 		}
 
@@ -763,6 +773,65 @@
 			}
 
 			return true;
+		}
+
+		/**
+		 * Copy the generated coupon codes to the clipboard, one code per line.
+		 *
+		 * The Clipboard API works only on a secure (HTTPS) page and may be
+		 * refused by the browser. When it is missing or refused, the codes are
+		 * selected in their field, so the user can copy them with the keyboard.
+		 *
+		 * @return {Promise<void>}
+		 */
+		async copyGeneratedCodes() {
+			const field = this.elements.generatedCodes;
+			const codes = field?.value.trim() ?? '';
+
+			if ( codes === '' ) {
+				return;
+			}
+
+			try {
+				await globalThis.navigator.clipboard.writeText( codes );
+			} catch {
+				field.focus();
+				field.select();
+				this.setCopyStatus( message( 'copy_failed' ), true );
+				speak( message( 'copy_failed' ), 'assertive' );
+				return;
+			}
+
+			this.setCopyStatus( message( 'copy_success' ), false );
+			speak( message( 'copy_success' ), 'polite' );
+		}
+
+		/**
+		 * Show or hide the message beside the copy button.
+		 *
+		 * A confirmation hides itself after a few seconds; a failure stays
+		 * until the next copy or run, because it tells the user what to do.
+		 *
+		 * @param {string}  text    - Message text, or an empty string to hide the message.
+		 * @param {boolean} isError - Whether the message reports a failure.
+		 * @return {void}
+		 */
+		setCopyStatus( text, isError ) {
+			const status = this.elements.copyStatus;
+
+			globalThis.clearTimeout( this.copyStatusTimer );
+
+			if ( ! status ) {
+				return;
+			}
+
+			status.textContent = text;
+			status.hidden = text === '';
+			status.classList.toggle( 'is-error', isError );
+
+			if ( text !== '' && ! isError ) {
+				this.copyStatusTimer = globalThis.setTimeout( () => this.setCopyStatus( '', false ), COPY_STATUS_DURATION );
+			}
 		}
 
 		/**
