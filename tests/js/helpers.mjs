@@ -60,14 +60,16 @@ export function formatted( key, replacements ) {
 /**
  * Load the generator screen and run the admin script in it.
  *
- * @param {Object}      options               - Options.
- * @param {Object|null} options.config        - Script settings; null leaves them out.
- * @param {Array}       options.responses     - Queued responses: a payload object, a string body, an Error to throw, or a function returning a promise.
- * @param {boolean}     options.confirmResult - What confirm() answers.
- * @param {boolean}     options.reducedMotion - Whether the user asks for reduced motion.
+ * @param {Object}                        options               - Options.
+ * @param {Object|null}                   options.config        - Script settings; null leaves them out.
+ * @param {Array}                         options.responses     - Queued responses: a payload object, a string body, an Error to throw, or a function returning a promise.
+ * @param {boolean}                       options.confirmResult - What confirm() answers.
+ * @param {boolean}                       options.reducedMotion - Whether the user asks for reduced motion.
+ * @param {string}                        options.clipboard     - 'allow' records copied text, 'refuse' rejects it, and 'missing' leaves the Clipboard API out.
+ * @param {?(document: Document) => void} options.beforeScript  - Receives the document before the script runs, to change the page.
  * @return {Promise<Object>} The window, its document, and the recorders.
  */
-export async function loadPage( { config = page.config, responses = [], confirmResult = true, reducedMotion = false } = {} ) {
+export async function loadPage( { config = page.config, responses = [], confirmResult = true, reducedMotion = false, clipboard = 'allow', beforeScript = null } = {} ) {
 	// jsdom wraps the rendered markup in html, head, and body elements.
 	const dom = new JSDOM( page.html, {
 		runScripts: 'outside-only',
@@ -81,6 +83,8 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 	const revoked = [];
 	const scrolls = [];
 	const jqueryHandlers = [];
+	const copied = [];
+	const timers = [];
 
 	window.Element.prototype.scrollIntoView = function( options ) {
 		scrolls.push( { className: this.className, ...options } );
@@ -113,6 +117,34 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 		return confirmResult;
 	};
 	window.wp = { a11y: { speak: ( text, politeness ) => spoken.push( [ politeness, text ] ) } };
+	// jsdom has no Clipboard API; a browser leaves it out on pages that are not served over HTTPS.
+	if ( clipboard !== 'missing' ) {
+		Object.defineProperty( window.navigator, 'clipboard', {
+			configurable: true,
+			value: {
+				writeText: async ( text ) => {
+					if ( clipboard === 'refuse' ) {
+						throw new window.DOMException( 'Write permission denied.', 'NotAllowedError' );
+					}
+					copied.push( text );
+				},
+			},
+		} );
+	}
+	// Long timers are recorded and run on demand, so a test need not wait for them.
+	const nativeSetTimeout = window.setTimeout.bind( window );
+	window.setTimeout = ( handler, delay = 0, ...args ) => {
+		if ( delay < 2000 ) {
+			return nativeSetTimeout( handler, delay, ...args );
+		}
+		timers.push( { handler, delay } );
+		return timers.length;
+	};
+	window.clearTimeout = ( id ) => {
+		if ( timers[ id - 1 ] ) {
+			timers[ id - 1 ].cleared = true;
+		}
+	};
 	window.fetch = async ( url, init ) => {
 		requests.push( {
 			url,
@@ -151,6 +183,7 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 		}
 	} );
 
+	beforeScript?.( window.document );
 	// The file URL as its name lets coverage tools find the script, which is not imported but run here.
 	new vm.Script( source, { filename: sourceUrl.href } ).runInContext( dom.getInternalVMContext() );
 
@@ -166,6 +199,8 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 		revoked,
 		scrolls,
 		jqueryHandlers,
+		copied,
+		timers,
 		form: document.querySelector( '.fgcbg-form' ),
 		submit: document.querySelector( '.fgcbg-form .button-primary' ),
 		products: document.querySelector( '#fgcbg_product_ids' ),
@@ -173,6 +208,9 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 		prefix: document.querySelector( '#coupon_prefix' ),
 		codeLength: document.querySelector( '#coupon_code_length' ),
 		expiryDate: document.querySelector( '#coupon_expiry_date' ),
+		copyButton: document.querySelector( '#fgcbg-copy-codes' ),
+		copyStatus: document.querySelector( '#fgcbg-copy-status' ),
+		codes: document.querySelector( '#fgcbg-generated-codes' ),
 		close: () => window.close(),
 	};
 }

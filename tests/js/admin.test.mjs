@@ -390,6 +390,119 @@ test( 'a success response that reports no coupons ends the run as a failure', as
 	assert.deepEqual( notices( view, 'error' ), [ config.generation_failed ] );
 } );
 
+/**
+ * Generate codes and wait until the run has ended.
+ *
+ * @param {Array}  responses - Queued batch responses.
+ * @param {number} count     - Coupons to ask for.
+ * @param {Object} options   - Further loadPage() options.
+ * @return {Promise<Object>} Value returned by loadPage().
+ */
+async function generate( responses, count, options = {} ) {
+	const loaded = await loadPage( { responses, ...options } );
+
+	selectProducts( loaded, [ '123' ] );
+	setField( loaded, loaded.count, String( count ) );
+	submitForm( loaded );
+	await waitForRun( loaded );
+
+	return loaded;
+}
+
+/**
+ * Click the copy button and let the clipboard promise settle.
+ *
+ * @param {Object} loaded - Value returned by loadPage().
+ * @return {Promise<void>}
+ */
+async function clickCopy( loaded ) {
+	loaded.copyButton.click();
+	await waitFor( () => ! loaded.copyStatus.hidden );
+}
+
+test( 'the copy button copies exactly the codes on screen, from every batch, and confirms it', async () => {
+	const codes = Array.from( { length: 12 }, ( _, index ) => `code${ index }` );
+
+	view = await generate( [ okResponse( 10, 0 ), okResponse( 2, 10 ) ], 12 );
+	view.spoken.length = 0;
+	await clickCopy( view );
+
+	assert.deepEqual( view.copied, [ codes.join( '\n' ) ] );
+	assert.equal( view.copyStatus.textContent, config.copy_success );
+	assert.equal( view.copyStatus.classList.contains( 'is-error' ), false );
+	assert.deepEqual( view.spoken, [ [ 'polite', config.copy_success ] ] );
+	assert.deepEqual( notices( view, 'error' ), [], 'No notice is added above the form.' );
+} );
+
+test( 'the copy confirmation hides itself after a few seconds', async () => {
+	view = await generate( [ okResponse( 1 ) ], 1 );
+	await clickCopy( view );
+
+	const live = view.timers.filter( ( timer ) => ! timer.cleared );
+
+	assert.equal( live.length, 1 );
+	assert.equal( live[ 0 ].delay, 4000 );
+	live[ 0 ].handler();
+	assert.equal( view.copyStatus.hidden, true );
+	assert.equal( view.copyStatus.textContent, '' );
+} );
+
+test( 'a second copy restarts the confirmation instead of letting the first one hide it early', async () => {
+	view = await generate( [ okResponse( 1 ) ], 1 );
+	await clickCopy( view );
+	view.copyButton.click();
+	await waitFor( () => view.timers.length === 2 );
+
+	assert.equal( view.copied.length, 2 );
+	assert.deepEqual( view.timers.map( ( timer ) => timer.cleared === true ), [ true, false ] );
+} );
+
+[ 'refuse', 'missing' ].forEach( ( clipboard ) => {
+	test( `when the browser ${ clipboard === 'refuse' ? 'refuses to copy' : 'has no Clipboard API' }, the codes are selected for the user to copy`, async () => {
+		view = await generate( [ okResponse( 3 ) ], 3, { clipboard } );
+		view.spoken.length = 0;
+		await clickCopy( view );
+
+		assert.equal( view.document.activeElement, view.codes );
+		assert.equal( view.codes.selectionStart, 0 );
+		assert.equal( view.codes.selectionEnd, view.codes.value.length );
+		assert.equal( view.copyStatus.textContent, config.copy_failed );
+		assert.equal( view.copyStatus.classList.contains( 'is-error' ), true );
+		assert.deepEqual( view.spoken, [ [ 'assertive', config.copy_failed ] ] );
+		assert.equal( view.timers.filter( ( timer ) => ! timer.cleared ).length, 0, 'The instructions stay on screen.' );
+	} );
+} );
+
+test( 'without its message area, the copy button still copies and announces the result', async () => {
+	view = await generate( [ okResponse( 2 ) ], 2, {
+		beforeScript: ( document ) => document.querySelector( '#fgcbg-copy-status' ).remove(),
+	} );
+	view.spoken.length = 0;
+	view.copyButton.click();
+	await waitFor( () => view.spoken.length === 1 );
+
+	assert.deepEqual( view.copied, [ 'code0\ncode1' ] );
+	assert.deepEqual( view.spoken, [ [ 'polite', config.copy_success ] ] );
+	assert.deepEqual( view.timers, [], 'No timer is left to hide a message that is not there.' );
+} );
+
+test( 'a new run clears the copy message, and nothing is copied while there are no codes', async () => {
+	view = await generate( [ okResponse( 1 ), okResponse( 1, 1 ) ], 1 );
+	await clickCopy( view );
+
+	submitForm( view );
+	await waitForRun( view );
+
+	assert.equal( view.copyStatus.hidden, true, 'The message of the earlier run is gone.' );
+
+	view.codes.value = '  ';
+	view.copyButton.click();
+	await new Promise( ( resolve ) => setTimeout( resolve, 20 ) );
+
+	assert.equal( view.copied.length, 1 );
+	assert.equal( view.copyStatus.hidden, true );
+} );
+
 test( 'the generated codes can be downloaded as a text file', async () => {
 	view = await loadPage( { responses: [ okResponse( 2 ) ] } );
 	selectProducts( view, [ '123' ] );
@@ -509,6 +622,8 @@ test( 'the page ships hidden states, roles, and control types as the script expe
 	assert.equal( bar.getAttribute( 'aria-valuemax' ), '100' );
 	assert.notEqual( bar.getAttribute( 'aria-label' ) ?? '', '' );
 	assert.equal( document.querySelector( '#fgcbg-generated-codes' ).readOnly, true );
+	assert.equal( document.querySelector( '#fgcbg-copy-codes' ).type, 'button', 'A click on it must not submit the form.' );
+	assert.equal( document.querySelector( '#fgcbg-copy-status' ).hidden, true, 'The copy message is hidden until a copy.' );
 	assert.equal( document.querySelector( '#fgcbg-download-txt' ).type, 'button', 'A click on it must not submit the form.' );
 	assert.equal( document.querySelector( '#fgcbg-download-csv' ).type, 'button', 'A click on it must not submit the form.' );
 	assert.equal( view.submit.type, 'submit' );

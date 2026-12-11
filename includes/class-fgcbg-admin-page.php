@@ -59,6 +59,7 @@ final readonly class FGCBG_Admin_Page {
 	 * @since 1.7.0 Adds notices for a missing script and for missing script settings.
 	 * @since 1.9.0 Adds a .csv download beside the .txt download.
 	 * @since 1.10.0 Adds the expiry date field.
+	 * @since 1.11.0 Adds a button that copies the codes, and its status message.
 	 */
 	private function render_admin_form(): void {
 		?>
@@ -102,12 +103,16 @@ final readonly class FGCBG_Admin_Page {
 					<?php esc_html_e( 'One coupon code per line.', 'free-gift-bulk-coupon-generator' ); ?>
 				</p>
 				<p class="fgcbg-download-buttons">
+					<button type="button" id="fgcbg-copy-codes" class="button">
+						<?php esc_html_e( 'Copy codes', 'free-gift-bulk-coupon-generator' ); ?>
+					</button>
 					<button type="button" id="fgcbg-download-txt" class="button">
 						<?php esc_html_e( 'Download .txt', 'free-gift-bulk-coupon-generator' ); ?>
 					</button>
 					<button type="button" id="fgcbg-download-csv" class="button">
 						<?php esc_html_e( 'Download .csv', 'free-gift-bulk-coupon-generator' ); ?>
 					</button>
+					<span id="fgcbg-copy-status" class="fgcbg-copy-status" hidden></span>
 				</p>
 			</div>
 		</form>

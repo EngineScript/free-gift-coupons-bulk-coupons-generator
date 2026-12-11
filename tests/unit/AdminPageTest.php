@@ -41,6 +41,8 @@ final class AdminPageTest extends TestCase {
 				'fgcbg-progress-text',
 				'fgcbg-results',
 				'fgcbg-generated-codes',
+				'fgcbg-copy-codes',
+				'fgcbg-copy-status',
 				'fgcbg-download-txt',
 				'fgcbg-download-csv',
 			) as $element_id
@@ -95,6 +97,17 @@ final class AdminPageTest extends TestCase {
 	 */
 	public function test_settings_error_notice_is_hidden_by_default(): void {
 		$this->assertMatchesRegularExpression( '/<div id="fgcbg-config-error"[^>]*\shidden>/', $this->render_page() );
+	}
+
+	/**
+	 * The results offer a copy button first, as a button that does not submit
+	 * the form, followed by a hidden message area for its result.
+	 */
+	public function test_results_offer_a_copy_button_with_a_hidden_message(): void {
+		$html = $this->render_page();
+
+		$this->assertMatchesRegularExpression( '/<button type="button" id="fgcbg-copy-codes" class="button">\s*Copy codes\s*<\/button>\s*<button type="button" id="fgcbg-download-txt"/', $html );
+		$this->assertMatchesRegularExpression( '/<span id="fgcbg-copy-status" class="fgcbg-copy-status" hidden><\/span>/', $html );
 	}
 
 	/**

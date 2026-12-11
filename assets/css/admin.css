@@ -20,6 +20,7 @@
 	--fgcbg-color-link: #0073aa;
 	--fgcbg-color-link-hover: #005a87;
 	--fgcbg-color-success: #00a32a;
+	--fgcbg-color-success-text: #007017;
 	--fgcbg-color-surface: #fff;
 	--fgcbg-color-text-secondary: #646970;
 	--fgcbg-color-warning-bg: #fff3cd;
@@ -320,9 +321,20 @@
 }
 
 .fgcbg-download-buttons {
+	align-items: center;
 	display: flex;
 	flex-wrap: wrap;
 	gap: 8px;
+}
+
+.fgcbg-copy-status {
+	color: var(--fgcbg-color-success-text);
+	font-weight: 600;
+}
+
+.fgcbg-copy-status.is-error {
+	color: var(--fgcbg-color-error);
+	font-weight: 400;
 }
 
 .fgcbg-error-message p {
