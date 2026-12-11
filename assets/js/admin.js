@@ -16,6 +16,7 @@
 		couponCount: '#number_of_coupons',
 		downloadCsv: '#fgcbg-download-csv',
 		downloadTxt: '#fgcbg-download-txt',
+		expiryDate: '#coupon_expiry_date',
 		form: '.fgcbg-form',
 		generatedCodes: '#fgcbg-generated-codes',
 		prefix: '#coupon_prefix',
@@ -156,6 +157,7 @@
 				couponCount: document.querySelector( selectors.couponCount ),
 				downloadCsv: document.querySelector( selectors.downloadCsv ),
 				downloadTxt: document.querySelector( selectors.downloadTxt ),
+				expiryDate: document.querySelector( selectors.expiryDate ),
 				form,
 				generatedCodes: document.querySelector( selectors.generatedCodes ),
 				prefix: document.querySelector( selectors.prefix ),
@@ -510,6 +512,7 @@
 				action: 'fgcbg_generate_batch',
 				batch_size: String( batchSize ),
 				coupon_code_length: this.elements.codeLength?.value ?? '',
+				coupon_expiry_date: this.elements.expiryDate?.value ?? '',
 				coupon_prefix: this.elements.prefix?.value ?? '',
 				nonce: message( 'nonce' ),
 			} );
@@ -652,6 +655,7 @@
 				[ () => this.validateProductSelection( errors ), this.elements.products ],
 				[ () => this.validateCouponCount( errors ), this.elements.couponCount ],
 				[ () => this.validateCodeLength( errors ), this.elements.codeLength ],
+				[ () => this.validateExpiryDate( errors ), this.elements.expiryDate ],
 			];
 
 			for ( const [ validate, field ] of validations ) {
@@ -733,6 +737,35 @@
 		}
 
 		/**
+		 * Validate the optional expiry date field.
+		 *
+		 * A date input holds an empty string or a date as YYYY-MM-DD, and such
+		 * dates sort as strings. A date the browser cannot read also leaves the
+		 * value empty, so it is refused here rather than sent as no expiry.
+		 *
+		 * @param {string[]} errors - Collector array.
+		 * @return {boolean} True when valid.
+		 */
+		validateExpiryDate( errors ) {
+			const field = this.elements.expiryDate;
+
+			if ( ! field ) {
+				return true;
+			}
+
+			const value = field.value;
+			const unreadable = field.validity?.badInput === true;
+			const outOfRange = value !== '' && ( ( field.min !== '' && value < field.min ) || ( field.max !== '' && value > field.max ) );
+
+			if ( unreadable || outOfRange ) {
+				errors.push( message( 'expiry_date_invalid' ) );
+				return false;
+			}
+
+			return true;
+		}
+
+		/**
 		 * Download the generated coupon code list, one code per line.
 		 *
 		 * @param {string} format - A key of DOWNLOAD_FORMATS: 'txt' or 'csv'.
@@ -772,6 +805,7 @@
 			const fields = [
 				this.elements.couponCount,
 				this.elements.codeLength,
+				this.elements.expiryDate,
 			].filter( Boolean );
 
 			for ( const field of fields ) {

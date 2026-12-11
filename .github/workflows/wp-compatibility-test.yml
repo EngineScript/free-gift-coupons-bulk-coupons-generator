@@ -2160,8 +2160,7 @@ jobs:
                   $this->assertSame('free_gift', $coupon->get_discount_type());
                   $this->assertTrue($coupon->get_prop('individual_use'));
                   $this->assertSame(1, $coupon->get_prop('usage_limit'));
-                  $this->assertGreaterThan(time() + 364 * DAY_IN_SECONDS, $coupon->get_prop('date_expires'));
-                  $this->assertLessThanOrEqual(time() + 365 * DAY_IN_SECONDS, $coupon->get_prop('date_expires'));
+                  $this->assertNull($coupon->get_prop('date_expires'), 'Coupons do not expire unless a date is chosen, as in WooCommerce.');
                   $this->assertStringContainsString('Sample Mug', $coupon->get_prop('description'));
                   $this->assertStringContainsString('Sticker Pack', $coupon->get_prop('description'));
                   $this->assertSame([123, 456], $coupon->get_meta('_fgcbg_product_ids'));
@@ -2184,6 +2183,22 @@ jobs:
                       $coupon->get_meta('_wc_free_gift_coupon_data')
                   );
                   $this->assertSame([], $GLOBALS['fgcbg_test_log']);
+              }
+
+              public function test_expiry_date_runs_from_tomorrow_in_the_site_time_zone() {
+                  // UTC+14, so the site's date is ahead of the server's UTC date for most of the day.
+                  update_option('timezone_string', 'Pacific/Kiritimati');
+                  $today     = current_datetime()->format('Y-m-d');
+                  $tomorrow  = current_datetime()->modify('+1 day')->format('Y-m-d');
+                  $generator = new FGCBG_Coupon_Generator();
+
+                  $this->assertSame(0, $generator->generate_coupons([123], 1, '', null, $today), 'A coupon that expires today could never be used.');
+                  $this->assertSame(0, $generator->generate_coupons([123], 1, '', null, '10000-01-01'));
+                  $this->assertSame([], $GLOBALS['fgcbg_test_coupons']);
+
+                  $this->assertSame(1, $generator->generate_coupons([123], 1, '', null, $tomorrow));
+                  $this->assertSame($tomorrow, $GLOBALS['fgcbg_test_coupons'][0]->get_prop('date_expires'));
+                  $this->assertSame($tomorrow, (new FGCBG_Coupon_Expiry())->get_earliest_date());
               }
 
               public function test_generated_codes_use_the_code_alphabet_and_are_unique() {
@@ -2420,7 +2435,7 @@ jobs:
           class FgcbgAdminScreenTest extends WP_UnitTestCase {
               private const SLUG         = 'free-gift-bulk-coupon-generator';
               private const COUPONS_MENU = 'edit.php?post_type=shop_coupon';
-              private const MENU_GLOBALS = ['menu', 'submenu', 'admin_page_hooks', '_registered_pages', '_parent_pages', '_wp_submenu_nopriv'];
+              private const MENU_GLOBALS = ['menu', 'submenu', 'admin_page_hooks', '_registered_pages', '_parent_pages', '_wp_submenu_nopriv', 'plugin_page', 'pagenow', 'typenow', 'parent_file', 'submenu_file', 'self'];
 
               private $saved_globals = [];
 
@@ -2500,6 +2515,61 @@ jobs:
                   $this->assertContains(self::SLUG, $this->submenu_slugs(self::COUPONS_MENU));
                   $this->assertNotContains(self::SLUG, $this->submenu_slugs('woocommerce'));
                   $this->assertNotFalse(has_action($hook), 'WordPress holds the callback that prints the page.');
+              }
+
+              public function test_screen_is_also_listed_under_marketing_and_highlights_it_from_there() {
+                  $this->log_in(['publish_shop_coupons', 'edit_others_shop_orders', 'manage_woocommerce']);
+                  add_menu_page('Marketing', 'Marketing', 'manage_woocommerce', 'woocommerce-marketing', null, '', '58');
+                  $hook           = $this->register_screen();
+                  $marketing_hook = (string) (new ReflectionProperty(FGCBG_Plugin::class, 'marketing_page_hook'))->getValue(FGCBG_Plugin::get_instance());
+
+                  $this->assertSame('woocommerce_page_' . self::SLUG, $hook);
+                  $this->assertSame('marketing_page_' . FGCBG_Plugin::MARKETING_PAGE_SLUG, $marketing_hook);
+                  $this->assertContains(FGCBG_Plugin::MARKETING_PAGE_SLUG, $this->submenu_slugs('woocommerce-marketing'));
+                  $this->assertNotFalse(has_action($marketing_hook), 'WordPress holds the callback that prints the page.');
+
+                  // Opened from either menu, WordPress highlights that menu.
+                  $GLOBALS['pagenow'] = 'admin.php';
+                  unset($GLOBALS['typenow']);
+                  foreach ([self::SLUG => 'woocommerce', FGCBG_Plugin::MARKETING_PAGE_SLUG => 'woocommerce-marketing'] as $page => $parent) {
+                      $GLOBALS['plugin_page'] = $page;
+                      $GLOBALS['parent_file'] = '';
+                      $this->assertSame($parent, get_admin_page_parent(), $page);
+                      $this->assertTrue(user_can_access_admin_page(), $page);
+                  }
+
+                  // The menu as WordPress prints it for the screen opened from Marketing.
+                  // menu-header.php defines a function, so it can be loaded once per process.
+                  $this->assertFalse(function_exists('_wp_menu_output'), 'No other test has printed the admin menu.');
+                  global $self;
+                  $php_self                = $_SERVER['PHP_SELF'] ?? null;
+                  $_SERVER['PHP_SELF']     = '/wp-admin/admin.php';
+                  $GLOBALS['plugin_page']  = FGCBG_Plugin::MARKETING_PAGE_SLUG;
+                  $GLOBALS['parent_file']  = '';
+                  $GLOBALS['submenu_file'] = null;
+                  ob_start();
+                  try {
+                      require ABSPATH . 'wp-admin/menu-header.php';
+                  } finally {
+                      $html = (string) ob_get_clean();
+                      $_SERVER['PHP_SELF'] = $php_self;
+                  }
+
+                  $this->assertMatchesRegularExpression('/<li class="[^"]*wp-has-current-submenu[^"]*"[^>]*id="toplevel_page_woocommerce-marketing"/', $html);
+                  $this->assertMatchesRegularExpression('/<li class="[^"]*wp-not-current-submenu[^"]*"[^>]*id="toplevel_page_woocommerce"/', $html);
+                  $this->assertMatchesRegularExpression("/<li class=\"current\"><a href='admin\\.php\\?page=" . FGCBG_Plugin::MARKETING_PAGE_SLUG . "'/", $html);
+
+                  // The screen loads its assets from Marketing too.
+                  $this->assets()->enqueue($marketing_hook);
+                  $this->assertTrue(wp_script_is('fgcbg-admin', 'enqueued'));
+              }
+
+              public function test_marketing_item_needs_the_marketing_menu_capability() {
+                  $this->log_in(['publish_shop_coupons', 'edit_others_shop_orders']);
+                  add_menu_page('Marketing', 'Marketing', 'manage_woocommerce', 'woocommerce-marketing', null, '', '58');
+                  $this->register_screen();
+
+                  $this->assertNotContains(FGCBG_Plugin::MARKETING_PAGE_SLUG, $this->submenu_slugs('woocommerce-marketing'));
               }
 
               public function test_user_without_the_coupon_capability_gets_no_screen_and_no_assets() {

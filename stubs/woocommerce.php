@@ -114,9 +114,10 @@ class WC_Coupon {
 	}
 
 	/**
-	 * Set coupon expiry timestamp.
+	 * Set the coupon expiry: a UTC timestamp, a date string read in the site's
+	 * time zone, or null for no expiry.
 	 *
-	 * @param int $date_expires Expiry timestamp.
+	 * @param int|string|null $date_expires Expiry timestamp, date, or null.
 	 * @return void
 	 */
 	public function set_date_expires( $date_expires ) {

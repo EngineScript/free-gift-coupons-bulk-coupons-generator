@@ -304,6 +304,7 @@ abstract class FGCBG_Test_Case extends TestCase {
 			$GLOBALS['fgcbg_test_inline_scripts'],
 			$GLOBALS['fgcbg_test_localized_scripts'],
 			$GLOBALS['fgcbg_test_submenu_pages'],
+			$GLOBALS['fgcbg_test_submenu_page_result'],
 			$GLOBALS['fgcbg_test_wp_json_encode_result'],
 			$GLOBALS['fgcbg_test_wp_localize_script_result']
 		);
@@ -376,20 +377,45 @@ abstract class FGCBG_Test_Case extends TestCase {
 	}
 
 	/**
-	 * Get the most recently recorded submenu page arguments.
+	 * Get the arguments of the most recently recorded submenu page with a slug.
 	 *
+	 * @param string $menu_slug Menu slug, by default the generator screen's.
 	 * @return array<int, mixed>
 	 */
-	protected function get_last_recorded_submenu_page(): array {
-		$submenu_pages = $GLOBALS['fgcbg_test_submenu_pages'] ?? array();
+	protected function get_last_recorded_submenu_page( string $menu_slug = FGCBG_Plugin::PAGE_SLUG ): array {
+		$submenu_pages = array_filter(
+			$GLOBALS['fgcbg_test_submenu_pages'] ?? array(),
+			static fn( $arguments ): bool => is_array( $arguments ) && ( $arguments[4] ?? null ) === $menu_slug
+		);
 
-		$this->assertNotEmpty( $submenu_pages );
+		$this->assertNotEmpty( $submenu_pages, sprintf( 'Expected a submenu page with the slug "%s".', $menu_slug ) );
 
 		$submenu_page = end( $submenu_pages );
 
 		$this->assertIsArray( $submenu_page );
 
 		return $submenu_page;
+	}
+
+	/**
+	 * Get the arguments of every recorded submenu page.
+	 *
+	 * @return array<int, array<int, mixed>>
+	 */
+	protected function get_recorded_submenu_pages(): array {
+		return array_values( $GLOBALS['fgcbg_test_submenu_pages'] ?? array() );
+	}
+
+	/**
+	 * Make add_submenu_page() return a value, such as false for a refused page.
+	 *
+	 * reset_test_asset_state() restores the default hook suffix.
+	 *
+	 * @param string|false $result Value add_submenu_page() returns.
+	 * @return void
+	 */
+	protected function set_test_submenu_page_result( string|false $result ): void {
+		$GLOBALS['fgcbg_test_submenu_page_result'] = $result;
 	}
 
 	/**

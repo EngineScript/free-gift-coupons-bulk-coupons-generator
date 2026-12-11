@@ -23,6 +23,11 @@ final class PluginBootstrapTest extends FGCBG_Test_Case {
 	private const GENERATOR_PAGE_HOOK = 'woocommerce_page_free-gift-bulk-coupon-generator';
 
 	/**
+	 * Hook suffix the test stand-in returns for the generator page under Marketing.
+	 */
+	private const MARKETING_PAGE_HOOK = 'marketing_page_free-gift-bulk-coupon-generator-marketing';
+
+	/**
 	 * Reset recorded asset state before each test.
 	 */
 	protected function setUp(): void {
@@ -129,6 +134,81 @@ final class PluginBootstrapTest extends FGCBG_Test_Case {
 		$this->assertSame( 'edit.php?post_type=shop_coupon', $submenu_page[0] );
 		$this->assertSame( 'publish_shop_coupons', $submenu_page[3] );
 		$this->assertSame( 'free-gift-bulk-coupon-generator', $submenu_page[4] );
+	}
+
+	/**
+	 * The generator is listed under Marketing too, as WooCommerce lists its
+	 * coupons there, as a page with a slug of its own that shows the same screen.
+	 */
+	public function test_admin_menu_lists_the_generator_under_marketing(): void {
+		fgcbg_test_define_woocommerce_marker();
+		fgcbg_init();
+		FGCBG_Plugin::get_instance()->add_admin_menu();
+
+		$pages = $this->get_recorded_submenu_pages();
+
+		$this->assertCount( 2, $pages );
+		$this->assertSame( array( 'woocommerce', 'woocommerce-marketing' ), array_column( $pages, 0 ) );
+		$this->assertSame(
+			array( 'Free Gift Bulk Coupons', 'Coupon Generator', 'publish_shop_coupons', 'free-gift-bulk-coupon-generator-marketing' ),
+			array_slice( $pages[1], 1, 4 )
+		);
+		$this->assertSame( FGCBG_Plugin::MARKETING_PAGE_SLUG, $pages[1][4] );
+		$this->assertEquals( $pages[0][5], $pages[1][5], 'Both items print the same page.' );
+		$this->assertIsCallable( $pages[1][5] );
+	}
+
+	/**
+	 * Only a user who may open the Marketing menu gets the Marketing item.
+	 */
+	public function test_marketing_item_needs_the_marketing_menu_capability(): void {
+		fgcbg_test_define_woocommerce_marker();
+		fgcbg_init();
+		$this->set_test_current_user_capabilities( array( 'manage_woocommerce' => false ) );
+
+		FGCBG_Plugin::get_instance()->add_admin_menu();
+
+		$this->assertSame( array( 'woocommerce' ), array_column( $this->get_recorded_submenu_pages(), 0 ) );
+	}
+
+	/**
+	 * No Marketing item is added when WordPress refused the main item.
+	 */
+	public function test_marketing_item_is_left_out_when_the_screen_is_refused(): void {
+		fgcbg_test_define_woocommerce_marker();
+		fgcbg_init();
+		$this->set_test_submenu_page_result( false );
+
+		FGCBG_Plugin::get_instance()->add_admin_menu();
+
+		$this->assertSame( array( 'woocommerce' ), array_column( $this->get_recorded_submenu_pages(), 0 ) );
+	}
+
+	/**
+	 * Opened from Marketing, the screen loads its assets and shows its notices as it does from WooCommerce.
+	 */
+	public function test_screen_opened_from_marketing_loads_assets_and_notices(): void {
+		fgcbg_test_define_woocommerce_marker();
+		fgcbg_init();
+
+		$plugin = FGCBG_Plugin::get_instance();
+		$assets = $this->get_object_property( $plugin, 'admin_assets', FGCBG_Admin_Assets::class );
+		$plugin->add_admin_menu();
+		$assets->enqueue( self::MARKETING_PAGE_HOOK );
+
+		$this->assertArrayHasKey( 'fgcbg-admin', $this->get_recorded_scripts() );
+		$this->assertArrayHasKey( 'fgcbg-admin', $this->get_recorded_styles() );
+
+		// A user who cannot activate plugins sees the dependency notice on either screen, and nowhere else.
+		$this->set_test_coupon_types( array( 'percent' => 'Percentage discount' ) );
+		$this->set_test_current_user_can( false );
+
+		foreach ( array( self::MARKETING_PAGE_HOOK => true, self::GENERATOR_PAGE_HOOK => true, 'dashboard' => false, '' => false ) as $screen => $shown ) {
+			$this->set_test_current_screen( $screen );
+			$notice = $this->capture_notice( $plugin, 'free_gift_coupons_missing_notice' );
+
+			$this->assertSame( $shown, str_contains( $notice, 'requires Free Gift Coupons for WooCommerce' ), sprintf( 'Screen "%s".', $screen ) );
+		}
 	}
 
 	/**

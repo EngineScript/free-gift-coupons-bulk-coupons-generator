@@ -26,6 +26,39 @@ final class FGCBG_Plugin {
 	private const string WOOCOMMERCE_MENU_CAPABILITY = 'edit_others_shop_orders';
 
 	/**
+	 * Capability WooCommerce requires for its Marketing menu, where it lists
+	 * its coupons.
+	 *
+	 * @since 1.10.0
+	 */
+	private const string MARKETING_MENU_CAPABILITY = 'manage_woocommerce';
+
+	/**
+	 * Slug of WooCommerce's Marketing menu.
+	 *
+	 * @since 1.10.0
+	 */
+	private const string MARKETING_MENU_SLUG = 'woocommerce-marketing';
+
+	/**
+	 * Page slug of the generator screen.
+	 *
+	 * @since 1.10.0
+	 */
+	public const string PAGE_SLUG = 'free-gift-bulk-coupon-generator';
+
+	/**
+	 * Page slug of the generator screen in the Marketing menu.
+	 *
+	 * A slug of its own, because WordPress highlights the first menu that
+	 * holds a page's slug: with one slug in both menus, opening the screen
+	 * from Marketing would highlight the WooCommerce menu.
+	 *
+	 * @since 1.10.0
+	 */
+	public const string MARKETING_PAGE_SLUG = 'free-gift-bulk-coupon-generator-marketing';
+
+	/**
 	 * Plugin instance.
 	 *
 	 * @since 1.0.0
@@ -75,6 +108,15 @@ final class FGCBG_Plugin {
 	private string $page_hook = '';
 
 	/**
+	 * Hook suffix of the generator screen in the Marketing menu, or an empty
+	 * string when it is not registered for the current user.
+	 *
+	 * @since 1.10.0
+	 * @var string
+	 */
+	private string $marketing_page_hook = '';
+
+	/**
 	 * Get plugin instance.
 	 *
 	 * @since 1.0.0
@@ -110,9 +152,10 @@ final class FGCBG_Plugin {
 			return;
 		}
 
-		$this->generator    = new FGCBG_Coupon_Generator();
-		$this->admin_page   = new FGCBG_Admin_Page();
-		$this->ajax_handler = new FGCBG_Ajax_Handler( $this->generator );
+		$expiry             = new FGCBG_Coupon_Expiry();
+		$this->generator    = new FGCBG_Coupon_Generator( $expiry );
+		$this->admin_page   = new FGCBG_Admin_Page( $expiry );
+		$this->ajax_handler = new FGCBG_Ajax_Handler( $this->generator, $expiry );
 		$this->admin_assets = new FGCBG_Admin_Assets();
 
 		if ( is_admin() ) {
@@ -138,13 +181,24 @@ final class FGCBG_Plugin {
 			return true;
 		}
 
-		if ( '' === $this->page_hook ) {
+		return $this->is_generator_screen();
+	}
+
+	/**
+	 * Check whether the current admin screen is the generator screen, opened
+	 * from either of its menus.
+	 *
+	 * @since 1.10.0
+	 * @return bool True on the generator screen.
+	 */
+	private function is_generator_screen(): bool {
+		$screen = get_current_screen();
+
+		if ( ! $screen instanceof WP_Screen || '' === $screen->id ) {
 			return false;
 		}
 
-		$screen = get_current_screen();
-
-		return $screen instanceof WP_Screen && $screen->id === $this->page_hook;
+		return in_array( $screen->id, [ $this->page_hook, $this->marketing_page_hook ], true );
 	}
 
 	/**
@@ -196,8 +250,12 @@ final class FGCBG_Plugin {
 	 * parent menu the user may not open, so without this the capability to
 	 * publish coupons would not be enough to reach the screen.
 	 *
+	 * WooCommerce lists its coupons under Marketing as well, so the generator
+	 * gets a second item there, which shows the same screen.
+	 *
 	 * @since 1.0.0
 	 * @since 1.8.0 Registered under Coupons for users without the WooCommerce menu.
+	 * @since 1.10.0 Also listed under Marketing.
 	 */
 	public function add_admin_menu(): void {
 		$page_hook = add_submenu_page(
@@ -206,11 +264,42 @@ final class FGCBG_Plugin {
 			__( 'Free Gift Bulk Coupons', 'free-gift-bulk-coupon-generator' ),
 			esc_html__( 'Coupon Generator', 'free-gift-bulk-coupon-generator' ),
 			FGCBG_Ajax_Handler::GENERATE_COUPONS_CAPABILITY, // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- The constant holds the WooCommerce capability 'publish_shop_coupons'.
-			'free-gift-bulk-coupon-generator',
+			self::PAGE_SLUG,
 			[ $this->admin_page, 'render' ]
 		);
 
 		$this->page_hook = is_string( $page_hook ) ? $page_hook : '';
 		$this->admin_assets->set_page_hook( $this->page_hook );
+
+		$this->add_marketing_menu_item();
+	}
+
+	/**
+	 * List the generator in WooCommerce's Marketing menu, beside its coupons.
+	 *
+	 * Only for a user who may open the Marketing menu, as WooCommerce moves
+	 * its coupon list there for the same users, and only when the main item
+	 * was registered. The item is a page with a slug of its own, so WordPress
+	 * highlights the Marketing menu when it is opened from there.
+	 *
+	 * @since 1.10.0
+	 */
+	private function add_marketing_menu_item(): void {
+		// phpcs:ignore WordPress.WP.Capabilities.Undetermined -- The constant holds the WooCommerce capability 'manage_woocommerce'.
+		if ( '' === $this->page_hook || ! current_user_can( self::MARKETING_MENU_CAPABILITY ) ) {
+			return;
+		}
+
+		$page_hook = add_submenu_page(
+			self::MARKETING_MENU_SLUG,
+			__( 'Free Gift Bulk Coupons', 'free-gift-bulk-coupon-generator' ),
+			esc_html__( 'Coupon Generator', 'free-gift-bulk-coupon-generator' ),
+			FGCBG_Ajax_Handler::GENERATE_COUPONS_CAPABILITY, // phpcs:ignore WordPress.WP.Capabilities.Undetermined -- The constant holds the WooCommerce capability 'publish_shop_coupons'.
+			self::MARKETING_PAGE_SLUG,
+			[ $this->admin_page, 'render' ]
+		);
+
+		$this->marketing_page_hook = is_string( $page_hook ) ? $page_hook : '';
+		$this->admin_assets->add_page_hook( $this->marketing_page_hook );
 	}
 }

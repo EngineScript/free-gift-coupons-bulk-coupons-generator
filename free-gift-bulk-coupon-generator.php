@@ -38,6 +38,7 @@ if ( ! defined( 'FGCBG_PLUGIN_VERSION' ) ) {
 
 // Load class files.
 require_once __DIR__ . '/includes/class-fgcbg-dependencies.php';
+require_once __DIR__ . '/includes/class-fgcbg-coupon-expiry.php';
 require_once __DIR__ . '/includes/class-fgcbg-coupon-generator.php';
 require_once __DIR__ . '/includes/class-fgcbg-ajax-handler.php';
 require_once __DIR__ . '/includes/class-fgcbg-admin-assets.php';

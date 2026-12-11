@@ -168,6 +168,7 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 		count: document.querySelector( '#number_of_coupons' ),
 		prefix: document.querySelector( '#coupon_prefix' ),
 		codeLength: document.querySelector( '#coupon_code_length' ),
+		expiryDate: document.querySelector( '#coupon_expiry_date' ),
 		close: () => window.close(),
 	};
 }

@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.6.0
  */
-final class FGCBG_Coupon_Generator {
+final readonly class FGCBG_Coupon_Generator {
 
 	/**
 	 * Coupon discount type registered by Free Gift Coupons for WooCommerce.
@@ -83,22 +83,22 @@ final class FGCBG_Coupon_Generator {
 	/**
 	 * Default coupon expiry in days (filterable via fgcbg_coupon_expiry_days).
 	 *
+	 * Zero means the coupons do not expire, as WooCommerce coupons do not
+	 * expire unless an expiry date is set.
+	 *
 	 * @since 1.6.0
+	 * @since 1.10.0 Zero (no expiry) instead of 365.
 	 */
-	private const int DEFAULT_EXPIRY_DAYS = 365;
+	private const int DEFAULT_EXPIRY_DAYS = 0;
 
 	/**
-	 * Latest expiry time, as a UTC timestamp: 9999-12-31 00:00:00.
+	 * Constructor.
 	 *
-	 * WooCommerce sets no limit in days. Its coupon screen takes the expiry
-	 * date with a four-digit year, so the year 9999 is the latest it can show
-	 * and save, and it drops a date it cannot build, which leaves a coupon
-	 * with no expiry at all. Midnight UTC keeps the date inside that year in
-	 * every site time zone.
-	 *
-	 * @since 1.8.0
+	 * @since 1.10.0
+	 * @param FGCBG_Coupon_Expiry $expiry Expiry rules.
 	 */
-	private const int LATEST_EXPIRY_TIMESTAMP = 253402214400;
+	public function __construct( private FGCBG_Coupon_Expiry $expiry = new FGCBG_Coupon_Expiry() ) {
+	}
 
 	/**
 	 * Generate coupons.
@@ -108,15 +108,17 @@ final class FGCBG_Coupon_Generator {
 	 * calling it.
 	 *
 	 * @since 1.0.0
+	 * @since 1.10.0 Adds the optional expiry date.
 	 * @param array<int>|int $product_ids       Product IDs to generate coupons for.
 	 * @param int            $number_of_coupons Number of coupons to generate.
 	 * @param string         $prefix            Coupon prefix.
 	 * @param int|null       $code_length       Generated random code length, excluding the optional prefix.
+	 * @param string         $expiry_date       Expiry date as YYYY-MM-DD, or an empty string for no expiry date. See FGCBG_Coupon_Expiry::is_usable_date().
 	 * @return int Number of coupons generated.
 	 * @psalm-api
 	 */
-	public function generate_coupons( array|int $product_ids, int $number_of_coupons, string $prefix = '', ?int $code_length = null ): int {
-		$result = $this->generate_coupon_batch( $product_ids, $number_of_coupons, $prefix, $code_length );
+	public function generate_coupons( array|int $product_ids, int $number_of_coupons, string $prefix = '', ?int $code_length = null, string $expiry_date = '' ): int {
+		$result = $this->generate_coupon_batch( $product_ids, $number_of_coupons, $prefix, $code_length, $expiry_date );
 
 		return $result['generated'];
 	}
@@ -130,22 +132,25 @@ final class FGCBG_Coupon_Generator {
 	 *
 	 * @since 1.6.0
 	 * @since 1.7.0 The before and after actions receive the validated product IDs.
+	 * @since 1.10.0 Adds the optional expiry date. Nothing is created when the
+	 *               date is not usable.
 	 * @param array<int>|int $product_ids       Product IDs to generate coupons for.
 	 * @param int            $number_of_coupons Number of coupons to generate.
 	 * @param string         $prefix            Coupon prefix.
 	 * @param int|null       $code_length       Generated random code length, excluding the optional prefix.
+	 * @param string         $expiry_date       Expiry date as YYYY-MM-DD, or an empty string for no expiry date. See FGCBG_Coupon_Expiry::is_usable_date().
 	 * @return array{generated:int, codes:array<int, string>} Generated coupon summary.
 	 */
-	public function generate_coupon_batch( array|int $product_ids, int $number_of_coupons, string $prefix = '', ?int $code_length = null ): array {
+	public function generate_coupon_batch( array|int $product_ids, int $number_of_coupons, string $prefix = '', ?int $code_length = null, string $expiry_date = '' ): array {
 		$valid_products = $this->validate_products( $product_ids );
-		if ( empty( $valid_products ) ) {
+		if ( empty( $valid_products ) || ! $this->expiry->is_usable_date( $expiry_date ) ) {
 			return [
 				'generated' => 0,
 				'codes'     => [],
 			];
 		}
 
-		$generation_params = $this->prepare_generation_params( $number_of_coupons, $prefix, $code_length );
+		$generation_params = $this->prepare_generation_params( $number_of_coupons, $prefix, $code_length, $expiry_date );
 		$gift_info         = $this->prepare_gift_info( $valid_products );
 		$valid_product_ids = array_keys( $valid_products );
 
@@ -255,12 +260,14 @@ final class FGCBG_Coupon_Generator {
 	 * Prepare generation parameters.
 	 *
 	 * @since 1.0.0
+	 * @since 1.10.0 Adds the expiry date, and returns the expiry as WooCommerce takes it.
 	 * @param int      $number_of_coupons Number of coupons to generate.
 	 * @param string   $prefix            Coupon prefix.
-	 * @param int|null $code_length     Generated random code length.
-	 * @return array{count:int, prefix:string, code_length:int, expiry_days:int, max_attempts:int} Generation parameters array.
+	 * @param int|null $code_length       Generated random code length.
+	 * @param string   $expiry_date       Usable expiry date as YYYY-MM-DD, or an empty string.
+	 * @return array{count:int, prefix:string, code_length:int, date_expires:int|string|null, max_attempts:int} Generation parameters array.
 	 */
-	private function prepare_generation_params( int $number_of_coupons, string $prefix, ?int $code_length ): array {
+	private function prepare_generation_params( int $number_of_coupons, string $prefix, ?int $code_length, string $expiry_date ): array {
 		$requested_count = max( 0, $number_of_coupons );
 
 		/**
@@ -275,29 +282,48 @@ final class FGCBG_Coupon_Generator {
 		$max_count = max( 1, $this->to_int( apply_filters( 'fgcbg_max_coupons_per_batch', self::MAX_COUPONS_PER_BATCH ) ) );
 		$count     = min( $requested_count, $max_count );
 
-		/**
-		 * Filters the number of days until a generated coupon expires.
-		 *
-		 * Values below 1 are raised to 1. There is no limit in days, as
-		 * WooCommerce has none; a value that would put the expiry after the
-		 * year 9999, the latest year its coupon screen accepts, is lowered to
-		 * that year.
-		 *
-		 * @param int $expiry_days Days until expiry. Default 365.
-		 */
-		$expiry_days = min(
-			max( 1, $this->to_int( apply_filters( 'fgcbg_coupon_expiry_days', self::DEFAULT_EXPIRY_DAYS ) ) ),
-			$this->get_latest_expiry_days()
-		);
-		$code_length = $this->normalize_code_length( $code_length );
-
 		return [
 			'count'        => $count,
 			'prefix'       => $this->normalize_prefix( $prefix ),
-			'code_length'  => $code_length,
-			'expiry_days'  => $expiry_days,
+			'code_length'  => $this->normalize_code_length( $code_length ),
+			'date_expires' => $this->get_date_expires( $expiry_date ),
 			'max_attempts' => max( $count * 2, $count + 10 ),
 		];
+	}
+
+	/**
+	 * Get the expiry for new coupons, in a form WC_Coupon::set_date_expires() takes.
+	 *
+	 * A given date is passed on as it is. WooCommerce reads a date without a
+	 * time as 00:00 in the site's time zone, as it does for the date entered
+	 * on its own coupon screen. Without a date, the `fgcbg_coupon_expiry_days`
+	 * filter decides, and by default the coupons do not expire.
+	 *
+	 * @since 1.10.0
+	 * @param string $expiry_date Usable expiry date as YYYY-MM-DD, or an empty string.
+	 * @return int|string|null The date, a UTC timestamp, or null for no expiry.
+	 */
+	private function get_date_expires( string $expiry_date ): int|string|null {
+		if ( '' !== $expiry_date ) {
+			return $expiry_date;
+		}
+
+		/**
+		 * Filters the number of days until a generated coupon expires.
+		 *
+		 * Applies only when no expiry date was given; a date chosen on the
+		 * generator screen, or passed to the generator, takes its place.
+		 *
+		 * Values below 1 mean the coupons do not expire, which is the default,
+		 * as for coupons created in WooCommerce. There is no limit in days, as
+		 * WooCommerce has none; a value that would put the expiry after the year
+		 * 9999, the latest year its coupon screen accepts, is lowered to that year.
+		 *
+		 * @since 1.10.0 The default is 0 (no expiry), and values below 1 mean no expiry.
+		 *
+		 * @param int $expiry_days Days until expiry. Default 0.
+		 */
+		return $this->expiry->get_expiry_after_days( $this->to_int( apply_filters( 'fgcbg_coupon_expiry_days', self::DEFAULT_EXPIRY_DAYS ) ) );
 	}
 
 	/**
@@ -340,9 +366,9 @@ final class FGCBG_Coupon_Generator {
 	 * Execute the coupon generation process.
 	 *
 	 * @since 1.0.0
-	 * @param array<int, WC_Product>                                                              $valid_products Array of valid product objects.
-	 * @param array<int, array{product_id:int, variation_id:int, quantity:int}>                   $gift_info      Gift information array.
-	 * @param array{count:int, prefix:string, code_length:int, expiry_days:int, max_attempts:int} $params         Generation parameters.
+	 * @param array<int, WC_Product>                                                                           $valid_products Array of valid product objects.
+	 * @param array<int, array{product_id:int, variation_id:int, quantity:int}>                                $gift_info      Gift information array.
+	 * @param array{count:int, prefix:string, code_length:int, date_expires:int|string|null, max_attempts:int} $params         Generation parameters.
 	 * @return array{generated:int, codes:array<int, string>} Generated coupon summary.
 	 */
 	private function execute_coupon_generation( array $valid_products, array $gift_info, array $params ): array {
@@ -376,9 +402,9 @@ final class FGCBG_Coupon_Generator {
 	 * @since 1.0.0
 	 * @since 1.7.0 A save without a coupon ID is a failure, and an exception from
 	 *              a `fgcbg_coupon_generated` callback no longer discards the saved coupon.
-	 * @param array<int, WC_Product>                                                              $valid_products Array of valid product objects.
-	 * @param array<int, array{product_id:int, variation_id:int, quantity:int}>                   $gift_info      Gift information array.
-	 * @param array{count:int, prefix:string, code_length:int, expiry_days:int, max_attempts:int} $params         Generation parameters.
+	 * @param array<int, WC_Product>                                                                           $valid_products Array of valid product objects.
+	 * @param array<int, array{product_id:int, variation_id:int, quantity:int}>                                $gift_info      Gift information array.
+	 * @param array{count:int, prefix:string, code_length:int, date_expires:int|string|null, max_attempts:int} $params         Generation parameters.
 	 * @return string|null Generated coupon code, or null when creation failed.
 	 */
 	private function create_single_coupon( array $valid_products, array $gift_info, array $params ): ?string {
@@ -428,10 +454,11 @@ final class FGCBG_Coupon_Generator {
 	 *
 	 * @since 1.0.0
 	 * @since 1.7.0 The description no longer carries a per-request sequence number.
-	 * @param WC_Coupon                                                                           $coupon         The coupon object.
-	 * @param string                                                                              $code           The coupon code.
-	 * @param array<int, WC_Product>                                                              $valid_products Array of valid product objects.
-	 * @param array{count:int, prefix:string, code_length:int, expiry_days:int, max_attempts:int} $params         Generation parameters.
+	 * @since 1.10.0 The expiry is optional; there is none by default.
+	 * @param WC_Coupon                                                                                        $coupon         The coupon object.
+	 * @param string                                                                                           $code           The coupon code.
+	 * @param array<int, WC_Product>                                                                           $valid_products Array of valid product objects.
+	 * @param array{count:int, prefix:string, code_length:int, date_expires:int|string|null, max_attempts:int} $params         Generation parameters.
 	 */
 	private function set_coupon_properties( WC_Coupon $coupon, string $code, array $valid_products, array $params ): void {
 		$products_text = wp_sprintf( '%l', $this->get_product_names( $valid_products ) );
@@ -447,7 +474,7 @@ final class FGCBG_Coupon_Generator {
 		$coupon->set_discount_type( self::DISCOUNT_TYPE );
 		$coupon->set_individual_use( true );
 		$coupon->set_usage_limit( 1 );
-		$coupon->set_date_expires( current_datetime()->getTimestamp() + ( $params['expiry_days'] * DAY_IN_SECONDS ) );
+		$coupon->set_date_expires( $params['date_expires'] );
 	}
 
 	/**
@@ -564,16 +591,6 @@ final class FGCBG_Coupon_Generator {
 		$prefix = (string) preg_replace( '/[^A-Za-z0-9]/', '', $prefix );
 
 		return strtolower( substr( $prefix, 0, self::MAX_PREFIX_LENGTH ) );
-	}
-
-	/**
-	 * Get the largest number of days from now that a coupon expiry can lie.
-	 *
-	 * @since 1.8.0
-	 * @return int Days until LATEST_EXPIRY_TIMESTAMP, at least 1.
-	 */
-	private function get_latest_expiry_days(): int {
-		return max( 1, intdiv( self::LATEST_EXPIRY_TIMESTAMP - current_datetime()->getTimestamp(), DAY_IN_SECONDS ) );
 	}
 
 	/**

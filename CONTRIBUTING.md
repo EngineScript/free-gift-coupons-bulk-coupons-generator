@@ -72,6 +72,7 @@ free-gift-bulk-coupon-generator/
 |-- includes/                           # Plugin PHP classes
 |   |-- class-fgcbg-plugin.php
 |   |-- class-fgcbg-dependencies.php
+|   |-- class-fgcbg-coupon-expiry.php
 |   |-- class-fgcbg-coupon-generator.php
 |   |-- class-fgcbg-ajax-handler.php
 |   |-- class-fgcbg-admin-assets.php
@@ -148,8 +149,8 @@ function fgcbg_example_function( string $input ): string {
 
    - Test with WordPress 7.0 or higher.
    - Test with PHP 8.3 or higher.
-   - Verify the generator screen at **WooCommerce > Coupon Generator**.
-   - Verify product search, batch generation progress, and the generated code export.
+   - Verify the generator screen at **WooCommerce > Coupon Generator** and at **Marketing > Coupon Generator**, where the Marketing menu is highlighted.
+   - Verify product search, batch generation progress, the optional expiry date, and the generated code export.
    - Verify WooCommerce coupon creation and Free Gift Coupons metadata.
 
 2. **Automated testing**:

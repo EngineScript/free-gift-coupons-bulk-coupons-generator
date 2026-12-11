@@ -15,7 +15,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @since 1.6.0
  */
-final class FGCBG_Admin_Page {
+final readonly class FGCBG_Admin_Page {
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.10.0
+	 * @param FGCBG_Coupon_Expiry $expiry Expiry rules, which set the range of expiry dates.
+	 */
+	public function __construct( private FGCBG_Coupon_Expiry $expiry = new FGCBG_Coupon_Expiry() ) {
+	}
 
 	/**
 	 * Render the admin page.
@@ -49,6 +58,7 @@ final class FGCBG_Admin_Page {
 	 * @since 1.0.0
 	 * @since 1.7.0 Adds notices for a missing script and for missing script settings.
 	 * @since 1.9.0 Adds a .csv download beside the .txt download.
+	 * @since 1.10.0 Adds the expiry date field.
 	 */
 	private function render_admin_form(): void {
 		?>
@@ -69,6 +79,7 @@ final class FGCBG_Admin_Page {
 				<?php $this->render_coupon_count_field(); ?>
 				<?php $this->render_coupon_prefix_field(); ?>
 				<?php $this->render_coupon_code_length_field(); ?>
+				<?php $this->render_coupon_expiry_date_field(); ?>
 			</table>
 
 			<p class="submit">
@@ -222,9 +233,39 @@ final class FGCBG_Admin_Page {
 	}
 
 	/**
+	 * Render the optional coupon expiry date field.
+	 *
+	 * Empty by default, so coupons do not expire unless a date is chosen, as
+	 * with coupons created in WooCommerce. The earliest date is tomorrow in
+	 * the site's time zone, because WooCommerce ends a coupon at 00:00 on its
+	 * expiry date.
+	 *
+	 * @since 1.10.0
+	 */
+	private function render_coupon_expiry_date_field(): void {
+		?>
+		<tr>
+			<th scope="row">
+				<label for="coupon_expiry_date"><?php esc_html_e( 'Expiry Date', 'free-gift-bulk-coupon-generator' ); ?></label>
+			</th>
+			<td>
+				<input type="date" name="coupon_expiry_date" id="coupon_expiry_date"
+						min="<?php echo esc_attr( $this->expiry->get_earliest_date() ); ?>"
+						max="<?php echo esc_attr( FGCBG_Coupon_Expiry::LATEST_DATE ); ?>"
+						aria-describedby="coupon-expiry-date-description">
+				<p class="description" id="coupon-expiry-date-description">
+					<?php esc_html_e( 'Optional. The coupons expire at 00:00 on this date, in the site\'s time zone. Leave it empty for coupons that do not expire.', 'free-gift-bulk-coupon-generator' ); ?>
+				</p>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
 	 * Render admin sidebar.
 	 *
 	 * @since 1.0.0
+	 * @since 1.10.0 Says that coupons do not expire unless a date is set.
 	 */
 	private function render_admin_sidebar(): void {
 		?>
@@ -240,7 +281,7 @@ final class FGCBG_Admin_Page {
 					);
 					?>
 				</li>
-				<li><?php esc_html_e( 'Coupons are set to expire after 1 year by default', 'free-gift-bulk-coupon-generator' ); ?></li>
+				<li><?php esc_html_e( 'Coupons do not expire unless you set an expiry date', 'free-gift-bulk-coupon-generator' ); ?></li>
 				<li><?php esc_html_e( 'Each coupon can only be used once', 'free-gift-bulk-coupon-generator' ); ?></li>
 				<li><?php esc_html_e( 'Coupons are set for individual use only', 'free-gift-bulk-coupon-generator' ); ?></li>
 				<li><?php esc_html_e( 'Generated coupons appear in WooCommerce > Coupons', 'free-gift-bulk-coupon-generator' ); ?></li>

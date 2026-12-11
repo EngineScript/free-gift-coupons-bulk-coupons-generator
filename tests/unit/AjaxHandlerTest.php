@@ -35,6 +35,7 @@ final class AjaxHandlerTest extends FGCBG_Test_Case {
 	protected function tearDown(): void {
 		$this->reset_test_request();
 		$this->reset_test_generation_state();
+		$this->reset_test_current_time();
 		$this->set_test_current_user_can( true );
 		$this->set_test_current_user_capabilities( array() );
 
@@ -453,5 +454,65 @@ final class AjaxHandlerTest extends FGCBG_Test_Case {
 		$this->assertTrue( $markup_prefix['success'] );
 		$this->assertStringStartsWith( 'gift', $markup_prefix['data']['codes'][0] );
 		$this->assertSame( 12, strlen( $markup_prefix['data']['codes'][0] ) );
+	}
+
+	/**
+	 * Without an expiry date, or with an empty one, the coupons do not expire.
+	 */
+	public function test_generate_batch_without_an_expiry_date_creates_coupons_that_do_not_expire(): void {
+		$base = array(
+			'product_ids' => array( '123' ),
+			'batch_size'  => '1',
+		);
+
+		foreach ( array( array(), array( 'coupon_expiry_date' => '' ), array( 'coupon_expiry_date' => array( '2027-01-31' ) ) ) as $position => $expiry ) {
+			$this->clear_test_coupons();
+
+			$this->assertTrue( $this->send_request( $base + $expiry )['success'], sprintf( 'Case %d.', $position ) );
+			$this->assertNull( $this->get_test_coupon()->get_prop( 'date_expires' ), sprintf( 'Case %d.', $position ) );
+		}
+	}
+
+	/**
+	 * A chosen expiry date reaches the coupons.
+	 */
+	public function test_generate_batch_passes_the_expiry_date_on(): void {
+		$this->set_test_current_time( '2026-12-10 12:00:00' );
+
+		$response = $this->send_request(
+			array(
+				'product_ids'        => array( '123' ),
+				'batch_size'         => '2',
+				'coupon_expiry_date' => '2026-12-11',
+			)
+		);
+
+		$this->assertTrue( $response['success'] );
+		$this->assertSame( 2, $response['data']['generated'] );
+		$this->assertSame( '2026-12-11', $this->get_test_coupon( 0 )->get_prop( 'date_expires' ) );
+		$this->assertSame( '2026-12-11', $this->get_test_coupon( 1 )->get_prop( 'date_expires' ) );
+	}
+
+	/**
+	 * An expiry date that cannot be used is refused, and nothing is created.
+	 */
+	public function test_generate_batch_refuses_an_unusable_expiry_date(): void {
+		$this->set_test_current_time( '2026-12-10 12:00:00' );
+
+		foreach ( array( '2026-12-10', '2026-01-01', '2027-02-30', '31/01/2027', '<b>2027-01-31</b>x' ) as $date ) {
+			$response = $this->send_request(
+				array(
+					'product_ids'        => array( '123' ),
+					'batch_size'         => '1',
+					'coupon_expiry_date' => $date,
+				)
+			);
+
+			$this->assertFalse( $response['success'], $date );
+			$this->assertSame( 400, $response['status'], $date );
+			$this->assertSame( 'Please enter an expiry date after today, or leave the expiry date empty for coupons that do not expire.', $response['data']['message'], $date );
+		}
+
+		$this->assertSame( array(), $this->get_test_coupons() );
 	}
 }

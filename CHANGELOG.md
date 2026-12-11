@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Expiry Date**: The generator screen has an optional **Expiry Date** field. A chosen date is saved with each coupon as WooCommerce's own coupon screen saves it, so the coupons expire at 00:00 on that date in the site's time zone. The earliest date is tomorrow and the latest is December 31, 9999. The request handler refuses a date outside that range, or one that is not a real date written as `YYYY-MM-DD`, rather than creating coupons that never expire. `generate_coupons()` and `generate_coupon_batch()` take the date as a new last argument, and create nothing when it cannot be used. The date rules are in a new `FGCBG_Coupon_Expiry` class.
+- **Marketing Menu**: WooCommerce lists its coupons under **Marketing** as well as under **WooCommerce**, so the generator now appears at **Marketing > Coupon Generator** too, for users who can open that menu. The item shows the same screen, at its own address (`admin.php?page=free-gift-bulk-coupon-generator-marketing`), so WordPress highlights the Marketing menu there.
+
+### Changed
+
+- **No Expiry by Default**: Generated coupons no longer expire after 365 days. Like coupons created in WooCommerce, they do not expire unless an expiry date is set. The `fgcbg_coupon_expiry_days` filter now defaults to 0 and applies only when no date was chosen; a value below 1 means no expiry, where before it was raised to one day. A site that relies on the old one-year expiry can restore it with the filter. The screen's information box says that coupons do not expire unless a date is set.
+
 ## [1.9.0] - 2026-11-26
 
 ### Added

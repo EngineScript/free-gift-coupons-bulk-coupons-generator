@@ -40,24 +40,38 @@ final class FGCBG_Admin_Assets {
 	private bool $script_data_failed = false;
 
 	/**
-	 * Hook suffix of the generator screen, as returned by add_submenu_page().
+	 * Hook suffixes of the generator screen, as returned by add_submenu_page().
 	 *
 	 * Empty until the screen is registered, and when the current user may not
 	 * open it.
 	 *
 	 * @since 1.7.0
-	 * @var string
+	 * @since 1.10.0 A list, one for each menu that shows the screen.
+	 * @var array<int, string>
 	 */
-	private string $page_hook = '';
+	private array $page_hooks = [];
 
 	/**
-	 * Set the hook suffix of the generator screen.
+	 * Set the hook suffix of the generator screen, in place of any set before.
 	 *
 	 * @since 1.7.0
 	 * @param string $page_hook Hook suffix returned by add_submenu_page(), or an empty string.
 	 */
 	public function set_page_hook( string $page_hook ): void {
-		$this->page_hook = $page_hook;
+		$this->page_hooks = [];
+		$this->add_page_hook( $page_hook );
+	}
+
+	/**
+	 * Add another hook suffix of the generator screen, from another menu.
+	 *
+	 * @since 1.10.0
+	 * @param string $page_hook Hook suffix returned by add_submenu_page(), or an empty string, which is ignored.
+	 */
+	public function add_page_hook( string $page_hook ): void {
+		if ( '' !== $page_hook ) {
+			$this->page_hooks[] = $page_hook;
+		}
 	}
 
 	/**
@@ -79,10 +93,11 @@ final class FGCBG_Admin_Assets {
 	 * @since 1.6.0
 	 * @since 1.7.0 Recognizes the screen by its registered hook suffix and loads
 	 *              the WooCommerce admin styles that the product search needs.
+	 * @since 1.10.0 Recognizes either hook suffix of the screen.
 	 * @param string $hook The current admin page hook.
 	 */
 	public function enqueue( string $hook ): void {
-		if ( '' === $this->page_hook || $this->page_hook !== $hook ) {
+		if ( ! in_array( $hook, $this->page_hooks, true ) ) {
 			return;
 		}
 
@@ -157,6 +172,7 @@ final class FGCBG_Admin_Assets {
 	 * Get JavaScript configuration and translated strings.
 	 *
 	 * @since 1.6.0
+	 * @since 1.10.0 Adds the expiry date message.
 	 * @return array<string, int|string>
 	 */
 	private function get_script_data(): array {
@@ -179,6 +195,7 @@ final class FGCBG_Admin_Assets {
 			'max_coupon_count'       => __( 'Maximum number of coupons is %d.', 'free-gift-bulk-coupon-generator' ),
 			/* translators: 1: Minimum random code length, 2: Maximum random code length. */
 			'code_length_invalid'    => __( 'Please enter a random code length between %1$d and %2$d characters.', 'free-gift-bulk-coupon-generator' ),
+			'expiry_date_invalid'    => __( 'Please enter an expiry date after today, or leave the expiry date empty for coupons that do not expire.', 'free-gift-bulk-coupon-generator' ),
 			'generation_in_progress' => __( 'Coupon generation is in progress. Are you sure you want to leave this page?', 'free-gift-bulk-coupon-generator' ),
 			/* translators: 1: Number of coupons generated so far, 2: Total number of coupons to generate. */
 			'generating_progress'    => __( 'Generating coupons: %1$d of %2$d', 'free-gift-bulk-coupon-generator' ),
