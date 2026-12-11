@@ -17,8 +17,11 @@ const renderScript = fileURLToPath( new URL( './render-admin-page.php', import.m
 /** Markup and settings rendered by PHP. */
 export const page = JSON.parse( execFileSync( 'php', [ renderScript ], { encoding: 'utf8' } ) );
 
+/** Location of the script under test. */
+const sourceUrl = new URL( '../../assets/js/admin.js', import.meta.url );
+
 /** The script under test. */
-export const source = readFileSync( new URL( '../../assets/js/admin.js', import.meta.url ), 'utf8' );
+export const source = readFileSync( sourceUrl, 'utf8' );
 
 /**
  * A successful batch response.
@@ -148,7 +151,8 @@ export async function loadPage( { config = page.config, responses = [], confirmR
 		}
 	} );
 
-	new vm.Script( source, { filename: 'assets/js/admin.js' } ).runInContext( dom.getInternalVMContext() );
+	// The file URL as its name lets coverage tools find the script, which is not imported but run here.
+	new vm.Script( source, { filename: sourceUrl.href } ).runInContext( dom.getInternalVMContext() );
 
 	const document = window.document;
 
