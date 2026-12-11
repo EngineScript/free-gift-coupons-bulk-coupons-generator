@@ -160,6 +160,7 @@ function fgcbg_example_function( string $input ): string {
    - Run PHPMD for code quality checks (`composer phpmd`).
    - Run the PHPUnit unit tests (`composer test`).
    - Run the admin script tests (`npm install`, then `npm test`; Node.js 22.22.2 or later and PHP on the path).
+   - Run them with coverage of `assets/js/admin.js` (`npm run test:coverage`). It fails below the line, branch, and function minimums in `package.json`, as CI does, and writes `coverage/lcov.info`.
    - Run the JavaScript, Markdown and CSS linters (`npm run lint:js`, `npm run lint:md`, `npm run lint:css`).
    - The lint job also runs yamllint, actionlint, zizmor, Ruff and mypy on the workflows and the scripts in `.github`; `.github/lint-requirements.txt` pins their versions.
    - The WordPress integration tests are generated and run by the compatibility workflow on GitHub Actions, across WordPress 7.0, the latest release, and nightly, and PHP 8.3 to 8.5.
