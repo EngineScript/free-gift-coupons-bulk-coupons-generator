@@ -116,6 +116,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 == Changelog ==
 
+= Unreleased =
+
+**Security:**
+
+* A selected product variation is refused unless the user can also edit its parent product, which the coupon gifts as well.
+
 = 1.11.0 =
 
 **Added:**

@@ -199,6 +199,27 @@ final readonly class FGCBG_Coupon_Generator {
 	}
 
 	/**
+	 * Get the parent product IDs of the given products that are variations.
+	 *
+	 * A coupon for a variation gifts its parent product as well
+	 * (prepare_gift_info()), so the caller checks the parents too. WooCommerce
+	 * registers `product_variation` without meta capability mapping, so a
+	 * capability check on a variation alone does not ask who owns the parent.
+	 *
+	 * @since 1.11.1
+	 * @param array<int> $product_ids Product IDs to check.
+	 * @return array<int> Unique parent product IDs; empty when no product is a variation.
+	 */
+	public function get_parent_ids( array $product_ids ): array {
+		$parent_ids = array_map(
+			static fn( \WC_Product $product ): int => absint( $product->get_parent_id() ),
+			$this->validate_products( $product_ids )
+		);
+
+		return array_values( array_unique( array_filter( $parent_ids ) ) );
+	}
+
+	/**
 	 * Get the names of the given products that are not purchasable.
 	 *
 	 * Free Gift Coupons for WooCommerce saves such a product as a gift but
