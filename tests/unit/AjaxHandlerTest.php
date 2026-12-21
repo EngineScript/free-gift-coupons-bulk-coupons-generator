@@ -240,6 +240,59 @@ final class AjaxHandlerTest extends FGCBG_Test_Case {
 	}
 
 	/**
+	 * A variation is refused when its parent product, which the coupon also gifts, cannot be edited.
+	 */
+	public function test_generate_batch_refuses_variation_of_uneditable_parent(): void {
+		$this->set_test_products(
+			array(
+				456 => new FGCBG_Test_Product( 'Sample Hoodie' ),
+				789 => new FGCBG_Test_Product( 'Sample Hoodie - Blue', 456 ),
+			)
+		);
+		$this->set_test_current_user_capabilities(
+			array(
+				'edit_product'         => array( 789 ),
+				'publish_shop_coupons' => true,
+			)
+		);
+
+		$response = $this->send_request( array( 'product_ids' => array( '789' ) ) );
+
+		$this->assertFalse( $response['success'] );
+		$this->assertSame( 403, $response['status'] );
+		$this->assertSame( array(), $this->get_test_coupons() );
+	}
+
+	/**
+	 * A variation is accepted when both it and its parent product can be edited.
+	 */
+	public function test_generate_batch_accepts_variation_of_editable_parent(): void {
+		$this->set_test_products(
+			array(
+				456 => new FGCBG_Test_Product( 'Sample Hoodie' ),
+				789 => new FGCBG_Test_Product( 'Sample Hoodie - Blue', 456 ),
+			)
+		);
+		$this->set_test_current_user_capabilities(
+			array(
+				'edit_product'         => array( 456, 789 ),
+				'publish_shop_coupons' => true,
+			)
+		);
+
+		$response = $this->send_request(
+			array(
+				'product_ids' => array( '789' ),
+				'batch_size'  => '1',
+			)
+		);
+
+		$this->assertTrue( $response['success'] );
+		$this->assertSame( 1, $response['data']['generated'] );
+		$this->assertCount( 1, $this->get_test_coupons() );
+	}
+
+	/**
 	 * A request is refused while the free gift coupon type is not registered.
 	 */
 	public function test_generate_batch_requires_the_free_gift_coupon_type(): void {

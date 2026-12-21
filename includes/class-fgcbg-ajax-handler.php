@@ -182,12 +182,19 @@ final readonly class FGCBG_Ajax_Handler {
 	/**
 	 * Check whether the current user can edit every selected product.
 	 *
+	 * A selected variation also needs its parent product, because the coupon
+	 * gifts the parent too, and WooCommerce does not check who owns the parent
+	 * when the capability is checked on the variation alone.
+	 *
 	 * @since 1.6.0
+	 * @since 1.11.1 Also checks the parent product of each selected variation.
 	 * @param array<int> $product_ids Product IDs selected for free gift coupon generation.
-	 * @return bool True when the current user can edit all selected products.
+	 * @return bool True when the current user can edit all selected products and their parents.
 	 */
 	private function current_user_can_edit_products( array $product_ids ): bool {
-		foreach ( $product_ids as $product_id ) {
+		$checked_ids = array_unique( array_merge( $product_ids, $this->generator->get_parent_ids( $product_ids ) ) );
+
+		foreach ( $checked_ids as $product_id ) {
 			if ( ! current_user_can( 'edit_product', $product_id ) ) {
 				return false;
 			}

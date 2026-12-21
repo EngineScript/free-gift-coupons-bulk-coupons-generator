@@ -126,6 +126,16 @@ final class CouponGeneratorTest extends FGCBG_Test_Case {
 	}
 
 	/**
+	 * Parent IDs are listed once for selected variations, and not for simple or missing products.
+	 */
+	public function test_get_parent_ids_lists_parents_of_variations_only(): void {
+		$generator = new FGCBG_Coupon_Generator();
+
+		$this->assertSame( array( 456 ), $generator->get_parent_ids( array( 123, 789, 999 ) ) );
+		$this->assertSame( array(), $generator->get_parent_ids( array( 123, 456 ) ) );
+	}
+
+	/**
 	 * Invalid product IDs should not produce coupons.
 	 */
 	public function test_invalid_products_do_not_generate_coupons(): void {
