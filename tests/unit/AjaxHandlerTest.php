@@ -487,6 +487,14 @@ final class AjaxHandlerTest extends FGCBG_Test_Case {
 		);
 		$this->assertTrue( $length['success'] );
 		$this->assertSame( FGCBG_Coupon_Generator::MAX_CODE_LENGTH, strlen( $length['data']['codes'][0] ) );
+
+		$product = $this->send_request(
+			array(
+				'product_ids' => array( '123', $lowest ),
+				'batch_size'  => '1',
+			)
+		);
+		$this->assertFalse( $product['success'], 'No product has that ID, so the request is refused like one with any unknown ID.' );
 	}
 
 	/**

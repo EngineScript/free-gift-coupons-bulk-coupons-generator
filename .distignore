@@ -74,6 +74,7 @@
 /tslint.json
 /stubs
 /tests
+/tools
 
 # Dependencies, caches, and build output
 /vendor

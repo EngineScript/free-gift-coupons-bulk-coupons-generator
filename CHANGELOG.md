@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Variation Parent Check**: When a product variation is selected, the request is now refused unless the user can also edit its parent product, which the coupon gifts as well. Before, only the variation was checked. WooCommerce does not check who owns a variation's parent product, so a custom role with the `edit_product` capability, but not `edit_others_products`, could create coupons for another owner's variations. The new `FGCBG_Coupon_Generator::get_parent_ids()` method returns the parent product IDs of the selected variations.
 
+### Changed
+
+- **WooCommerce 11.4**: Tested with WooCommerce 11.4 and Free Gift Coupons for WooCommerce 3.8.2.
+
+### Fixed
+
+- **Lowest Product ID**: On WordPress 7.0 and 7.1, a request with the lowest possible integer as a product ID stopped with a PHP error. It is now refused like any other product ID that does not exist.
+
 ## [1.11.0] - 2026-12-11
 
 ### Added
