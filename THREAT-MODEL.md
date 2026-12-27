@@ -3,7 +3,7 @@
 
 ## System
 
-A WordPress plugin, distributed through WordPress.org and GitHub releases, that adds one wp-admin screen and one
+A WordPress plugin, distributed through GitHub releases, that adds one wp-admin screen and one
 admin AJAX action (`fgcbg_generate_batch`) for minting bulk WooCommerce coupons of the `free_gift` type that the
 Free Gift Coupons for WooCommerce plugin redeems. Each site owner installs and operates it; it has no front-end
 route, REST route, cron job, or stored setting. The shipped package is the main file, `includes/`, `assets/`,
@@ -61,8 +61,8 @@ route, REST route, cron job, or stored setting. The shipped package is the main 
   code to the coupon, output, or workflow step that it affects.
 - V2 A finding that depends on another plugin, a filter, or a role that a site owner configures names that
   configuration, and is not reported when only P5 can set it.
-- V3 Local checks: `composer check-all` (static analysis and the PHPUnit unit suite), `npm test` (the JavaScript
-  tests in `tests/js/`), and the integration tests in `tests/integration/`.
+- V3 Local checks: `composer check-all` (static analysis and the PHPUnit unit suite) and `npm test` (the
+  JavaScript tests in `tests/js/`). The compatibility workflow generates the integration tests and runs them.
 
 ## Surfaces
 

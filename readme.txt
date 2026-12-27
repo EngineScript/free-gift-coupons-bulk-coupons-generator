@@ -122,6 +122,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 * A selected product variation is refused unless the user can also edit its parent product, which the coupon gifts as well.
 
+**Changed:**
+
+* Tested with WooCommerce 11.4.
+
+**Fixed:**
+
+* A request with the lowest possible integer as a product ID is refused instead of stopping with a PHP error on WordPress 7.0 and 7.1.
+
 = 1.11.0 =
 
 **Added:**

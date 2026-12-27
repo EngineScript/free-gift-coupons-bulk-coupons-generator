@@ -220,7 +220,9 @@ final readonly class FGCBG_Ajax_Handler {
 	/**
 	 * Convert an unslashed request value to a list of unique positive integers.
 	 *
-	 * Nested arrays and other non-scalar entries are dropped.
+	 * Nested arrays and other non-scalar entries are dropped. The
+	 * lowest integer is raised by one first: its absolute value does not fit an
+	 * integer, so absint() returns a float for it before WordPress 7.2.
 	 *
 	 * @since 1.7.0
 	 * @param mixed $value Unslashed request value.
@@ -228,7 +230,7 @@ final readonly class FGCBG_Ajax_Handler {
 	 */
 	private function to_absint_list( mixed $value ): array {
 		$ids = array_map(
-			static fn ( mixed $item ): int => is_scalar( $item ) ? absint( $item ) : 0,
+			static fn ( mixed $item ): int => is_scalar( $item ) ? absint( max( -PHP_INT_MAX, (int) $item ) ) : 0,
 			(array) $value
 		);
 
