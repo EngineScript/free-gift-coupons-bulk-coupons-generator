@@ -114,8 +114,8 @@ route, REST route, cron job, or stored setting. The shipped package is the main 
 - reached by: P6 (issues, pull requests, forks), P5 (pushes to `main`, manual dispatch)
 - input: issue and pull request events, the code of a pull request in `pull_request` runs
 - invariants:
-  - I11 The `pull_request_target` workflow checks out and runs no code of the pull request. Enforced:
-    `.github/workflows/new-pull-request.yml`.
+  - I11 No workflow uses `pull_request_target`, so a run for a fork's pull request gets a read-only token and no
+    secrets. Enforced: `.github/workflows/*.yml`.
   - I12 Workflows that run on events from P6 hold only the permissions their job names. Enforced: the
     `permissions:` blocks of `.github/workflows/*.yml`.
 - sinks: `GITHUB_TOKEN` with `contents: write` (release, branch cleanup, tested-up-to update), issue and pull
