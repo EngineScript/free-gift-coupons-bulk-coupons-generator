@@ -203,6 +203,27 @@ export const projectConfigs = [
 			globals: { ...globals.node },
 		},
 	},
+	{
+		files: [ 'tests/e2e/**/*.js' ],
+		languageOptions: {
+			globals: { ...globals.node },
+			sourceType: 'commonjs',
+		},
+		rules: {
+			// locator.innerText() is Playwright's method, not the DOM property: it returns the
+			// text a reader sees, which the checks compare. textContent would add hidden text.
+			'unicorn/prefer-dom-node-text-content': 'off',
+			// The tests are command-line scripts that report each check on the console.
+			'no-console': 'off',
+		},
+	},
+	{
+		files: [ 'tests/js/mutation.mjs' ],
+		rules: {
+			// Stryker chose the names of its global variables.
+			'no-underscore-dangle': 'off',
+		},
+	},
 ];
 
 /*

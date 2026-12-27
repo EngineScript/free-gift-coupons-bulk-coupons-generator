@@ -147,6 +147,7 @@ final class AjaxHandlerTest extends FGCBG_Test_Case {
 		} catch ( FGCBG_Test_Json_Response $response ) {
 			$this->assertFalse( $response->response['success'] );
 			$this->assertSame( 403, $response->response['status'] );
+			$this->assertSame( 'You do not have permission to generate coupons.', $response->response['data']['message'] );
 			$this->assertSame( array(), $this->get_test_coupons() );
 			return;
 		}
@@ -181,6 +182,7 @@ final class AjaxHandlerTest extends FGCBG_Test_Case {
 		} catch ( FGCBG_Test_Json_Response $response ) {
 			$this->assertFalse( $response->response['success'] );
 			$this->assertSame( 403, $response->response['status'] );
+			$this->assertSame( 'You do not have permission to generate coupons for one or more selected products.', $response->response['data']['message'] );
 			$this->assertSame( array(), $this->get_test_coupons() );
 			return;
 		}
