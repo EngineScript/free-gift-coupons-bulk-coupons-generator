@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Heading Order**: The "Information" heading beside the form is now a second-level heading, like the other headings on the screen. It was a third-level heading directly under the page title, which made screen reader users expect a section that is not there.
+
 ## [1.11.1] - 2026-12-27
 
 ### Security

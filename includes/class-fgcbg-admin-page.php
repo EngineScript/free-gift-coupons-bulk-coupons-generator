@@ -275,7 +275,7 @@ final readonly class FGCBG_Admin_Page {
 	private function render_admin_sidebar(): void {
 		?>
 		<div class="fgcbg-info-box">
-			<h3><?php esc_html_e( 'Information', 'free-gift-bulk-coupon-generator' ); ?></h3>
+			<h2><?php esc_html_e( 'Information', 'free-gift-bulk-coupon-generator' ); ?></h2>
 			<ul>
 				<li>
 					<?php

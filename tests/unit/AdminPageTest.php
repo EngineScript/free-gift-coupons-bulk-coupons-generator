@@ -55,6 +55,18 @@ final class AdminPageTest extends TestCase {
 	}
 
 	/**
+	 * The text beside the form names the limit, under headings that do not skip a level.
+	 */
+	public function test_page_ends_with_the_information_box(): void {
+		$html = $this->render_page();
+
+		$this->assertStringContainsString( '<h2>Information</h2>', $html );
+		$this->assertStringContainsString( 'Maximum ' . FGCBG_Coupon_Generator::MAX_COUPONS_PER_BATCH . ' coupons can be generated at once', $html );
+		preg_match_all( '/<h([1-6])/', $html, $levels );
+		$this->assertSame( array( '1', '2' ), array_values( array_unique( $levels[1] ) ) );
+	}
+
+	/**
 	 * Field limits and defaults come from the generator constants.
 	 */
 	public function test_fields_use_the_generator_limits(): void {

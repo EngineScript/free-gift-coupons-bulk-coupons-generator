@@ -59,6 +59,7 @@
 /composer.lock
 /eslint.config.mjs
 /eslint.wordpress.config.mjs
+/infection.json5
 /package.json
 /package-lock.json
 /phpcs.xml
@@ -71,6 +72,7 @@
 /phpunit.xml
 /psalm.xml
 /rector.php
+/stryker.config.json
 /tslint.json
 /stubs
 /tests

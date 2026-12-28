@@ -116,6 +116,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 == Changelog ==
 
+= Unreleased =
+
+**Fixed:**
+
+* The "Information" heading beside the form no longer skips a heading level, for screen reader users.
+
 = 1.11.1 =
 
 **Security:**
