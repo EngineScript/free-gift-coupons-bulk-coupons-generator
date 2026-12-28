@@ -165,7 +165,7 @@ async function applyAnswered( page, kind, code ) {
  */
 async function applyAccepted( page, kind, code, count ) {
 	await kind.apply( page, code );
-	await page.locator( kind.applied, { hasText: new RegExp( code, 'i' ) } ).waitFor();
+	await page.locator( kind.applied, { hasText: code } ).waitFor();
 	await page.locator( kind.row ).nth( count - 1 ).waitFor();
 }
 
@@ -207,6 +207,12 @@ async function placeOrder( page, kind ) {
 	await page.goto( `${ BASE }/?page_id=${ kind.pay }` );
 	await kind.fillAddress( page );
 	await page.locator( kind.place ).click();
+	// WooCommerce refuses the order when it is still saving the address, and asks to try again.
+	const busy = page.locator( NOTICES, { hasText: 'Your cart changed during checkout' } ).first();
+	await Promise.race( [ page.waitForURL( /order-received/, { timeout: 90000 } ), busy.waitFor( { timeout: 90000 } ) ] );
+	if ( ! page.url().includes( 'order-received' ) && await busy.isVisible() ) {
+		await page.locator( kind.place ).click();
+	}
 	return placedOrder( page );
 }
 

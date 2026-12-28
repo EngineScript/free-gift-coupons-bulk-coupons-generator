@@ -146,7 +146,9 @@ async function wholeRun( browser, engine ) {
 		const waiting = page.waitForEvent( 'download' );
 		await page.locator( `#fgcbg-download-${ format }` ).click();
 		const download = await waiting;
-		check( `the .${ format } file holds the codes`, download.suggestedFilename() === `free-gift-coupon-codes.${ format }` && fs.readFileSync( await download.path(), 'utf8' ) === text, download.suggestedFilename() );
+		// nosemgrep: javascript_pathtraversal_rule-non-literal-fs-filename, gitlab.eslint.detect-non-literal-fs-filename
+		const saved = fs.readFileSync( await download.path(), 'utf8' );
+		check( `the .${ format } file holds the codes`, download.suggestedFilename() === `free-gift-coupon-codes.${ format }` && saved === text, download.suggestedFilename() );
 	}
 
 	// Only Chromium lets a test read the clipboard.
@@ -155,6 +157,7 @@ async function wholeRun( browser, engine ) {
 		await page.locator( '#fgcbg-copy-codes' ).click();
 		await page.locator( '#fgcbg-copy-status:not([hidden])' ).waitFor();
 		const copied = await page.evaluate( () => navigator.clipboard.readText() );
+		// nosemgrep: javascript.lang.correctness.no-replaceall.no-replaceall
 		check( 'the copy button puts the codes on the clipboard', copied.replaceAll( '\r\n', '\n' ) === codes.join( '\n' ), copied );
 	}
 	await page.evaluate( () => Object.defineProperty( navigator, 'clipboard', { configurable: true, value: undefined } ) );
