@@ -11,9 +11,6 @@
  */
 :root {
 	--fgcbg-color-border: #ccd0d4;
-	--fgcbg-color-btn: #2271b1;
-	--fgcbg-color-btn-active: #0a4b78;
-	--fgcbg-color-btn-hover: #135e96;
 	--fgcbg-color-caution: #8a6100;
 	--fgcbg-color-error: #d63638;
 	--fgcbg-color-heading: #1d2327;
@@ -59,7 +56,7 @@
 .fgcbg-info-box {
 	background: var(--fgcbg-color-surface);
 	border: 1px solid var(--fgcbg-color-border);
-	border-left: 4px solid var(--fgcbg-color-success);
+	border-inline-start: 4px solid var(--fgcbg-color-success);
 	box-shadow: var(--fgcbg-shadow-card);
 	padding: 20px;
 }
@@ -73,7 +70,7 @@
 
 .fgcbg-info-box ul {
 	margin: 0;
-	padding-left: 20px;
+	padding-inline-start: 20px;
 }
 
 .fgcbg-info-box li {
@@ -127,7 +124,7 @@
 .fgcbg-warning-box {
 	background-color: var(--fgcbg-color-warning-bg);
 	border: 1px solid var(--fgcbg-color-warning-border);
-	border-left: 4px solid var(--fgcbg-color-error);
+	border-inline-start: 4px solid var(--fgcbg-color-error);
 	border-radius: 4px;
 	margin-top: 10px;
 	padding: 10px;
@@ -143,7 +140,7 @@
 .fgcbg-warning-text .dashicons {
 	font-size: 16px;
 	height: 16px;
-	margin-right: 5px;
+	margin-inline-end: 5px;
 	vertical-align: text-top;
 	width: 16px;
 }
@@ -175,59 +172,23 @@
  * Submit Button
  */
 .fgcbg-form .submit {
-	padding-left: 0;
-}
-
-.fgcbg-form .button-primary {
-	background: var(--fgcbg-color-btn);
-	border-color: var(--fgcbg-color-btn);
-	border-radius: 3px;
-	color: #fff;
-	cursor: pointer;
-	font-size: 14px;
-	padding: 8px 16px;
-	text-decoration: none;
-	transition: all 0.2s ease;
-}
-
-.fgcbg-form .button-primary:hover,
-.fgcbg-form .button-primary:focus {
-	background: var(--fgcbg-color-btn-hover);
-	border-color: var(--fgcbg-color-btn-hover);
-	color: #fff;
-}
-
-.fgcbg-form .button-primary:active {
-	background: var(--fgcbg-color-btn-active);
-	border-color: var(--fgcbg-color-btn-active);
-}
-
-.fgcbg-form .button-primary:disabled {
-	/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Touch screens show no cursor; the faded button still marks the state. */
-	cursor: not-allowed;
-	opacity: 0.5;
-	pointer-events: none;
+	padding-inline-start: 0;
 }
 
 
 /**
  * Loading State
  */
-.fgcbg-form.loading .button-primary {
-	/* stylelint-disable-next-line plugin/no-unsupported-browser-features -- Touch screens show no cursor; the faded button still marks the state. */
-	cursor: not-allowed;
-	opacity: 0.6;
-}
-
 .fgcbg-form.loading .button-primary::after {
 	animation: fgcbg-spin 1s linear infinite;
-	border: 2px solid #fff;
+	border: 2px solid currentcolor;
 	border-radius: 50%;
 	border-top-color: transparent;
 	content: "";
 	display: inline-block;
 	height: 12px;
-	margin-left: 8px;
+	margin-inline-start: 8px;
+	vertical-align: middle;
 	width: 12px;
 }
 
@@ -257,8 +218,10 @@
 /**
  * Notices
  */
-.fgcbg-error-message {
-	animation: fgcbg-fade-in 0.3s ease-in;
+.fgcbg-error-message,
+.fgcbg-success-message,
+.fgcbg-warning-message {
+	animation: fgcbg-fade-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
 	margin: 15px 0;
 	scroll-margin-top: 50px;
 }
@@ -294,10 +257,18 @@
 
 .fgcbg-progress-bar {
 	background-color: var(--fgcbg-color-success);
-	border-radius: 4px;
 	height: 100%;
-	transition: width 0.3s ease;
-	width: 0;
+	transform: scaleX(0);
+	transform-origin: left;
+}
+
+.rtl .fgcbg-progress-bar {
+	transform-origin: right;
+}
+
+/* Only forwards: a new run starts at 0 at once instead of running back from the end of the last one. */
+.fgcbg-progress-bar:not([aria-valuenow="0"]) {
+	transition: transform 200ms linear;
 }
 
 .fgcbg-progress-text {
@@ -350,12 +321,6 @@
 	white-space: pre-line;
 }
 
-.fgcbg-success-message {
-	animation: fgcbg-fade-in 0.3s ease-in;
-	margin: 15px 0;
-	scroll-margin-top: 50px;
-}
-
 @keyframes fgcbg-fade-in {
 
 	from {
@@ -377,8 +342,13 @@
 
 	.fgcbg-form.loading .button-primary::after,
 	.fgcbg-error-message,
-	.fgcbg-success-message {
+	.fgcbg-success-message,
+	.fgcbg-warning-message {
 		animation: none;
+	}
+
+	.fgcbg-progress-bar:not([aria-valuenow="0"]) {
+		transition: none;
 	}
 }
 
@@ -418,6 +388,15 @@
 
 	.fgcbg-form .form-table th {
 		border-bottom: 0;
+	}
+
+	/* The product search has a width in pixels, which would stretch the table past the card on a narrow phone. */
+	.fgcbg-form .form-table {
+		table-layout: fixed;
+	}
+
+	.fgcbg-form .select2-container {
+		max-width: 100%;
 	}
 }
 

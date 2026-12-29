@@ -174,6 +174,7 @@ final class FGCBG_Admin_Assets {
 	 * @since 1.6.0
 	 * @since 1.10.0 Adds the expiry date message.
 	 * @since 1.11.0 Adds the copy messages.
+	 * @since 1.11.3 Adds the messages that a run finished or stopped.
 	 * @return array<string, int|string>
 	 */
 	private function get_script_data(): array {
@@ -200,8 +201,12 @@ final class FGCBG_Admin_Assets {
 			'generation_in_progress' => __( 'Coupon generation is in progress. Are you sure you want to leave this page?', 'free-gift-bulk-coupon-generator' ),
 			/* translators: 1: Number of coupons generated so far, 2: Total number of coupons to generate. */
 			'generating_progress'    => __( 'Generating coupons: %1$d of %2$d', 'free-gift-bulk-coupon-generator' ),
+			/* translators: 1: Number of coupons generated, 2: Total number of coupons to generate. */
+			'progress_finished'      => __( 'Finished: %1$d of %2$d', 'free-gift-bulk-coupon-generator' ),
+			/* translators: 1: Number of coupons generated before the run stopped, 2: Total number of coupons to generate. */
+			'progress_stopped'       => __( 'Stopped: %1$d of %2$d', 'free-gift-bulk-coupon-generator' ),
 			/* translators: %d: Number of coupons generated. */
-			'generation_complete'    => __( 'Successfully generated %d coupons.', 'free-gift-bulk-coupon-generator' ),
+			'generation_complete'    => __( 'Coupons generated: %d. Copy or download the codes below.', 'free-gift-bulk-coupon-generator' ),
 			'generation_failed'      => __( 'Failed to generate coupons. Please try again.', 'free-gift-bulk-coupon-generator' ),
 			'session_expired'        => __( 'Your session has expired or this page is out of date. Reload the page, then try again.', 'free-gift-bulk-coupon-generator' ),
 			'copy_success'           => __( 'Coupon codes copied.', 'free-gift-bulk-coupon-generator' ),

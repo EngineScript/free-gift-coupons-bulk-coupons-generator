@@ -215,7 +215,7 @@ final class FGCBG_Plugin {
 		$message = sprintf(
 			/* translators: %s: WooCommerce download link */
 			esc_html__( 'Free Gift Coupons Bulk Coupon Generator requires WooCommerce to be installed and active. You can download %s here.', 'free-gift-bulk-coupon-generator' ),
-			'<a href="' . esc_url( 'https://woocommerce.com/' ) . '" target="_blank" rel="noopener noreferrer">WooCommerce</a>'
+			'<a href="' . esc_url( 'https://woocommerce.com/' ) . '" target="_blank" rel="noopener noreferrer">WooCommerce <span class="screen-reader-text">' . esc_html__( '(opens in a new tab)', 'free-gift-bulk-coupon-generator' ) . '</span></a>'
 		);
 
 		wp_admin_notice( $message, [ 'type' => 'error' ] );

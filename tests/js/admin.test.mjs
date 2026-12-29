@@ -53,7 +53,7 @@ afterEach( () => {
 
 test( 'every setting the script reads is provided by PHP, and every provided setting is read', () => {
 	const read = new Set(
-		Array.from( source.matchAll( /\b(?:message|formatMessage|limit)\(\s*'([a-z_]+)'/g ), ( match ) => match[ 1 ] ),
+		Array.from( source.matchAll( /\b(?:message|formatMessage|progressMessage|limit)\(\s*'([a-z_]+)'/g ), ( match ) => match[ 1 ] ),
 	);
 
 	assert.ok( read.size > 10, 'The pattern found the settings the script reads.' );
@@ -233,7 +233,7 @@ test( 'a run of 25 is sent as requests of 10, 10, and 5 and reports success once
 	assert.equal( view.document.querySelector( '#fgcbg-generated-codes' ).value.split( '\n' ).length, 25 );
 	assert.equal( view.document.querySelector( '#fgcbg-results' ).hidden, false );
 	assert.equal( view.document.querySelector( '#fgcbg-progress-bar' ).getAttribute( 'aria-valuenow' ), '100' );
-	assert.equal( view.document.querySelector( '#fgcbg-progress-text' ).textContent, formatted( 'generating_progress', [ [ '%1$d', 25 ], [ '%2$d', 25 ] ] ) );
+	assert.equal( view.document.querySelector( '#fgcbg-progress-text' ).textContent, formatted( 'progress_finished', [ [ '%1$d', 25 ], [ '%2$d', 25 ] ] ) );
 
 	const success = formatted( 'generation_complete', [ [ '%d', 25 ] ] );
 	assert.deepEqual( notices( view, 'success' ), [ success ] );
@@ -428,6 +428,12 @@ test( 'an unreadable response says coupons may exist, keeps earlier codes, and s
 	assert.deepEqual( notices( view, 'success' ), [] );
 	assert.equal( view.document.querySelector( '#fgcbg-generated-codes' ).value.split( '\n' ).length, 10 );
 	assert.equal( view.document.querySelector( '#fgcbg-results' ).hidden, false );
+	assert.equal(
+		view.document.querySelector( '#fgcbg-progress-text' ).textContent,
+		formatted( 'progress_stopped', [ [ '%1$d', 10 ], [ '%2$d', 20 ] ] ),
+		'The words beside the bar no longer say that coupons are being generated.',
+	);
+	assert.equal( view.document.querySelector( '#fgcbg-progress-bar' ).getAttribute( 'aria-valuenow' ), '50' );
 } );
 
 test( 'a network failure gets the same cautious message', async () => {
@@ -976,6 +982,7 @@ test( 'while a run is under way the form is busy, progress shows, and the earlie
 
 	view = await loadPage( { responses: [ okResponse( 2 ), pending ] } );
 	const { document } = view;
+	const progressText = document.querySelector( '#fgcbg-progress-text' );
 	selectProducts( view, [ '123' ] );
 	setField( view, view.count, '2' );
 	submitForm( view );
@@ -990,6 +997,7 @@ test( 'while a run is under way the form is busy, progress shows, and the earlie
 	assert.equal( view.submit.disabled, true );
 	assert.equal( document.querySelector( '#fgcbg-progress' ).hidden, false );
 	assert.equal( document.querySelector( '#fgcbg-progress-bar' ).getAttribute( 'aria-valuenow' ), '0' );
+	assert.equal( progressText.textContent, formatted( 'generating_progress', [ [ '%1$d', 0 ], [ '%2$d', 1 ] ] ), 'The words are those of this run.' );
 	assert.equal( document.querySelector( '#fgcbg-results' ).hidden, true, 'The earlier result is hidden.' );
 	assert.equal( document.querySelector( '#fgcbg-generated-codes' ).value, '', 'The earlier codes are cleared.' );
 	assert.deepEqual( notices( view, 'success' ), [], 'The earlier success notice is gone.' );
@@ -1018,7 +1026,7 @@ test( 'progress follows the share of coupons created, in the bar and in words', 
 	await waitFor( () => typeof release === 'function' );
 
 	assert.equal( bar.getAttribute( 'aria-valuenow' ), '40' );
-	assert.equal( bar.style.width, '40%' );
+	assert.equal( bar.style.transform, 'scaleX(0.4)' );
 	assert.equal(
 		view.document.querySelector( '#fgcbg-progress-text' ).textContent,
 		formatted( 'generating_progress', [ [ '%1$d', 10 ], [ '%2$d', 25 ] ] ),
@@ -1028,7 +1036,7 @@ test( 'progress follows the share of coupons created, in the bar and in words', 
 	await waitForRun( view );
 
 	assert.equal( bar.getAttribute( 'aria-valuenow' ), '100' );
-	assert.equal( bar.style.width, '100%' );
+	assert.equal( bar.style.transform, 'scaleX(1)' );
 } );
 
 test( 'a failure response is a failure even when it carries coupons', async () => {
@@ -1042,6 +1050,16 @@ test( 'a failure response is a failure even when it carries coupons', async () =
 	assert.equal( view.requests.length, 1 );
 	assert.equal( view.document.querySelector( '#fgcbg-results' ).hidden, true );
 	assert.equal( view.document.querySelector( '#fgcbg-generated-codes' ).value, '' );
+} );
+
+test( 'a failure response without a message shows the general one', async () => {
+	view = await loadPage( { responses: [ { success: false } ] } );
+	selectProducts( view, [ '123' ] );
+	submitForm( view );
+	await waitForRun( view );
+
+	assert.deepEqual( notices( view, 'error' ), [ config.generation_failed ] );
+	assert.equal( view.submit.disabled, false );
 } );
 
 test( 'a count that is not a number ends the run as a failure', async () => {
@@ -1140,7 +1158,63 @@ test( 'each attempt starts without the notices of the one before', async () => {
 	assert.equal( view.document.querySelectorAll( '.notice.fgcbg-success-message, .notice.fgcbg-error-message, .notice.fgcbg-warning-message' ).length, 1 );
 } );
 
-test( 'a notice is put above the form and scrolled into view, smoothly unless reduced motion is asked for', async () => {
+/**
+ * Classes of the elements beside each other from the button's paragraph to the codes.
+ *
+ * @param {Object} loaded - Value returned by loadPage().
+ * @return {string[]} One short name for each element.
+ */
+function belowButton( loaded ) {
+	return Array.from( loaded.form.children, ( element ) => element.id || element.className ).slice( 1 );
+}
+
+test( 'what a run reports stands between the button and the codes, and is scrolled to once both are there', async () => {
+	const partly = okResponse( 10 );
+	partly.data.warning = 'One gift cannot be bought.';
+	const good = 'notice notice-success fgcbg-success-message';
+	const bad = 'notice notice-error fgcbg-error-message';
+	const care = 'notice notice-warning fgcbg-warning-message';
+
+	for ( const [ responses, shown, codesHidden ] of [
+		[ [ partly, okResponse( 10, 10 ) ], [ good, care ], false ],
+		[ [ partly, { success: false, data: { message: 'Refused.' } } ], [ bad, care ], false ],
+		[ [ -1 ], [ bad ], true ],
+	] ) {
+		view?.close();
+		view = await loadPage( { responses } );
+		const results = view.document.querySelector( '#fgcbg-results' );
+		const { scrollIntoView } = view.window.Element.prototype;
+		const hidden = [];
+		view.window.Element.prototype.scrollIntoView = function( options ) {
+			hidden.push( results.hidden );
+			scrollIntoView.call( this, options );
+		};
+		selectProducts( view, [ '123' ] );
+		setField( view, view.count, '20' );
+		submitForm( view );
+		await waitForRun( view );
+
+		assert.deepEqual( belowButton( view ), [ 'submit', 'fgcbg-progress', ...shown, 'fgcbg-results' ] );
+		assert.equal( view.form.previousElementSibling.id, 'fgcbg-config-error', 'Nothing is added above the form.' );
+		assert.deepEqual( view.scrolls.map( ( scroll ) => scroll.className ), [ shown[ 0 ] ], 'The first notice goes to the top, once.' );
+		assert.deepEqual( hidden, [ codesHidden ], 'The codes have their place before the page scrolls.' );
+	}
+} );
+
+test( 'a run without a place for its codes reports above the form', async () => {
+	view = await loadPage( {
+		beforeScript: ( document ) => document.querySelector( '#fgcbg-results' ).remove(),
+		responses: [ okResponse( 1 ) ],
+	} );
+	selectProducts( view, [ '123' ] );
+	setField( view, view.count, '1' );
+	submitForm( view );
+	await waitForRun( view );
+
+	assert.ok( view.form.previousElementSibling.classList.contains( 'fgcbg-success-message' ) );
+} );
+
+test( 'what stops a run from starting is said above the form and scrolled into view, smoothly unless reduced motion is asked for', async () => {
 	for ( const [ reducedMotion, behavior ] of [ [ false, 'smooth' ], [ true, 'auto' ] ] ) {
 		view?.close();
 		view = await loadPage( { reducedMotion } );

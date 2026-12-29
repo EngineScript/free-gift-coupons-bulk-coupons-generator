@@ -37,6 +37,9 @@
 	/** Coupon totals above this show a caution beside the field. */
 	const CAUTION_ABOVE = 50;
 
+	/** Every notice this script shows. */
+	const NOTICES = '.fgcbg-error-message, .fgcbg-success-message, .fgcbg-warning-message';
+
 	/** Milliseconds the confirmation beside the copy button stays visible. */
 	const COPY_STATUS_DURATION = 4000;
 
@@ -64,6 +67,20 @@
 		}
 
 		return template;
+	}
+
+	/**
+	 * Say how many coupons of a run exist.
+	 *
+	 * @param {string} key   - Configuration key of the message.
+	 * @param {Object} state - Batch state.
+	 * @return {string} Message text.
+	 */
+	function progressMessage( key, state ) {
+		return formatMessage( key, [
+			[ '%1$d', state.generated ],
+			[ '%2$d', state.total ],
+		] );
 	}
 
 	function limit( key ) {
@@ -279,13 +296,13 @@
 				warning: '',
 			};
 
-			this.prepareBatchGeneration();
+			this.prepareBatchGeneration( state );
 
 			try {
 				await this.generateCouponBatches( state );
 			} catch {
 				// The request may have reached the server, so coupons may exist that this page never saw.
-				this.showErrorMessage( message( 'response_unreadable' ) );
+				this.showRunError( message( 'response_unreadable' ) );
 			} finally {
 				this.finishBatchGeneration( state );
 			}
@@ -307,8 +324,13 @@
 			};
 		}
 
-		/** Prepare the form controls before batch generation begins. */
-		prepareBatchGeneration() {
+		/**
+		 * Prepare the form controls before batch generation begins.
+		 *
+		 * @param {Object} state - Batch state, with no coupons yet.
+		 * @return {void}
+		 */
+		prepareBatchGeneration( state ) {
 			this.elements.form.classList.add( 'loading' );
 			globalThis.addEventListener( 'beforeunload', this.onBeforeUnload );
 			// A disabled control loses keyboard focus; remember which one had it, so the run can give it back.
@@ -320,7 +342,7 @@
 			this.setResultsVisible( false );
 			this.clearGeneratedCodes();
 			this.setCopyStatus( '', false );
-			this.updateProgress( 0 );
+			this.showProgress( state, progressMessage( 'generating_progress', state ) );
 		}
 
 		/**
@@ -348,7 +370,7 @@
 			const response = await this.sendBatchRequest( batchSize, state.choices );
 
 			if ( response === 0 || response === -1 ) {
-				this.showErrorMessage( message( 'session_expired' ) );
+				this.showRunError( message( 'session_expired' ) );
 				return false;
 			}
 
@@ -364,7 +386,7 @@
 				return false;
 			}
 
-			this.updateBatchProgress( state );
+			this.showProgress( state, progressMessage( 'generating_progress', state ) );
 
 			return true;
 		}
@@ -396,19 +418,17 @@
 		}
 
 		/**
-		 * Refresh progress UI after a successful batch.
+		 * Show how far a run is, in the bar and in words.
 		 *
-		 * @param {Object} state - Mutable batch state.
+		 * @param {Object} state - Batch state.
+		 * @param {string} text  - The words.
 		 * @return {void}
 		 */
-		updateBatchProgress( state ) {
+		showProgress( state, text ) {
 			this.updateProgress( Math.min( 100, Math.round( ( state.generated / state.total ) * 100 ) ) );
 
 			if ( this.elements.progressText ) {
-				this.elements.progressText.textContent = formatMessage( 'generating_progress', [
-					[ '%1$d', state.generated ],
-					[ '%2$d', state.total ],
-				] );
+				this.elements.progressText.textContent = text;
 			}
 		}
 
@@ -419,7 +439,7 @@
 		 * @return {void}
 		 */
 		showBatchFailure( response ) {
-			this.showErrorMessage( response?.data?.message ?? message( 'generation_failed' ) );
+			this.showRunError( response?.data?.message ?? message( 'generation_failed' ) );
 		}
 
 		/**
@@ -440,6 +460,9 @@
 			} else {
 				this.setProgressVisible( false );
 			}
+
+			// Last, when everything the run shows has its place.
+			this.scrollToNotice();
 		}
 
 		/**
@@ -449,17 +472,16 @@
 		 * @return {void}
 		 */
 		showBatchResults( state ) {
-			if ( state.remaining === 0 ) {
-				this.updateProgress( 100 );
-			}
-
 			this.setGeneratedCodes( state.collectedCodes );
 			this.setResultsVisible( true );
 
 			if ( state.remaining === 0 ) {
+				this.showProgress( state, progressMessage( 'progress_finished', state ) );
 				this.showSuccessMessage( formatMessage( 'generation_complete', [
 					[ '%d', state.generated ],
 				] ) );
+			} else {
+				this.showProgress( state, progressMessage( 'progress_stopped', state ) );
 			}
 
 			if ( state.warning !== '' ) {
@@ -718,7 +740,7 @@
 			}
 
 			if ( errors.length > 0 ) {
-				this.showErrorMessage( errors.join( '\n' ) );
+				this.showFormError( errors.join( '\n' ) );
 				firstInvalid?.focus();
 			}
 
@@ -978,57 +1000,75 @@
 
 		/** Remove every notice this script has shown. */
 		clearNotices() {
-			document.querySelectorAll( '.fgcbg-error-message, .fgcbg-success-message, .fgcbg-warning-message' ).forEach( ( notice ) => {
+			document.querySelectorAll( NOTICES ).forEach( ( notice ) => {
 				notice.remove();
 			} );
 		}
 
 		/**
-		 * Display an error notice above the form. It stays until the next attempt.
+		 * Say above the form what has to be corrected before a run can start.
 		 *
 		 * @param {string} text - Error text.
 		 * @return {void}
 		 */
-		showErrorMessage( text ) {
-			this.clearNotices();
-			this.insertNoticeBeforeForm( buildNotice( 'notice notice-error fgcbg-error-message', text ) );
+		showFormError( text ) {
+			this.elements.form.before( buildNotice( 'notice notice-error fgcbg-error-message', text ) );
+			this.scrollToNotice();
 			speak( text, 'assertive' );
 		}
 
 		/**
-		 * Display a success notice above the form, replacing any earlier notice.
+		 * Say why a run stopped.
+		 *
+		 * @param {string} text - Error text.
+		 * @return {void}
+		 */
+		showRunError( text ) {
+			this.insertRunNotice( buildNotice( 'notice notice-error fgcbg-error-message', text ) );
+			speak( text, 'assertive' );
+		}
+
+		/**
+		 * Say that a run made all its coupons.
 		 *
 		 * @param {string} text - Success text.
 		 * @return {void}
 		 */
 		showSuccessMessage( text ) {
-			this.clearNotices();
-			this.insertNoticeBeforeForm( buildNotice( 'notice notice-success fgcbg-success-message', text ) );
+			this.insertRunNotice( buildNotice( 'notice notice-success fgcbg-success-message', text ) );
 			speak( text, 'polite' );
 		}
 
 		/**
-		 * Display a warning notice below any other notice, without removing it.
+		 * Add a warning about a run below its other notice.
 		 *
 		 * @param {string} text - Warning text.
 		 * @return {void}
 		 */
 		showWarningMessage( text ) {
-			this.insertNoticeBeforeForm( buildNotice( 'notice notice-warning fgcbg-warning-message', text ) );
+			this.insertRunNotice( buildNotice( 'notice notice-warning fgcbg-warning-message', text ) );
 			speak( text, 'polite' );
 		}
 
 		/**
-		 * Insert a notice element before the form and scroll it into view.
+		 * Insert a notice about a run between the button and the codes, so that one screen holds both.
 		 *
 		 * @param {HTMLElement} notice - The notice element to insert.
 		 * @return {void}
 		 */
-		insertNoticeBeforeForm( notice ) {
-			this.elements.form.before( notice );
+		insertRunNotice( notice ) {
+			( this.elements.results ?? this.elements.form ).before( notice );
+		}
 
+		/**
+		 * Scroll the first notice to the top of the screen, so that what follows it is on the screen too.
+		 *
+		 * @return {void}
+		 */
+		scrollToNotice() {
 			const prefersReducedMotion = globalThis.matchMedia?.( '(prefers-reduced-motion: reduce)' ).matches ?? false;
-			notice.scrollIntoView( {
+
+			document.querySelector( NOTICES )?.scrollIntoView( {
 				behavior: prefersReducedMotion ? 'auto' : 'smooth',
 				block: 'start',
 			} );
@@ -1045,7 +1085,7 @@
 				return;
 			}
 
-			this.elements.progressBar.style.width = `${ percent }%`;
+			this.elements.progressBar.style.transform = `scaleX(${ percent / 100 })`;
 			this.elements.progressBar.setAttribute( 'aria-valuenow', String( percent ) );
 		}
 

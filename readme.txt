@@ -118,8 +118,20 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 = Unreleased =
 
+**Changed:**
+
+* After a run, the message, the codes, and the copy and download buttons are on the screen together. Before, the page scrolled up to a message above the form.
+* The Generate button has the size and the colors of the other WordPress buttons.
+* Messages appear faster, and the progress bar stands still for people who ask their system for less motion.
+
 **Fixed:**
 
+* A run starts with an empty bar and its own numbers, and the words beside the bar say when it finished or stopped.
+* The message after a run no longer says "1 coupons".
+* The text under the prefix field says that a prefix has up to 8 letters and digits.
+* On a screen 320 pixels wide, the form stays inside its card and the page no longer scrolls sideways.
+* Links that open a new tab say so to screen reader users.
+* The colored edges, the spacing, and the progress bar follow the reading direction in right-to-left languages.
 * Every coupon of a run is made from the choices the run started with, and the form is locked until the run ends. Before, a change during the run gave the later coupons other gifts, codes, or expiry dates.
 * The names of selected products wrap inside the product field instead of being cut off.
 * Long messages, such as the list of products that cannot be gifted yet, are shown in full.

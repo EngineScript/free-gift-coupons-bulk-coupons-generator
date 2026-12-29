@@ -80,6 +80,37 @@ final class AdminPageTest extends TestCase {
 	}
 
 	/**
+	 * The longest prefix is named under the prefix field, where a longer one is cut.
+	 */
+	public function test_prefix_field_names_its_limit(): void {
+		$html = $this->render_page();
+
+		$this->assertSame( 1, preg_match( '/<p class="description" id="coupon-prefix-description">(.*?)<\/p>/s', $html, $matches ) );
+		$this->assertStringContainsString( 'up to ' . FGCBG_Coupon_Generator::MAX_PREFIX_LENGTH . ' letters and digits', $matches[1] );
+		$this->assertStringContainsString( 'With a prefix of ' . FGCBG_Coupon_Generator::MAX_PREFIX_LENGTH . ' characters, the total coupon code is at most 32 characters.', $html );
+	}
+
+	/**
+	 * Every link that opens a new tab says so to screen reader users.
+	 */
+	public function test_links_say_that_they_open_a_new_tab(): void {
+		$html = $this->render_page();
+
+		$this->assertSame( 2, substr_count( $html, 'target="_blank"' ) );
+		$this->assertSame( 2, preg_match_all( '/<a [^>]*target="_blank"[^>]*>[^<]*<span class="screen-reader-text">\(opens in a new tab\)<\/span>\s*<\/a>/', $html ) );
+	}
+
+	/**
+	 * The button has WordPress's own classes, and the table around the fields is not announced as one.
+	 */
+	public function test_form_uses_the_look_of_the_admin(): void {
+		$html = $this->render_page();
+
+		$this->assertStringContainsString( '<button type="submit" class="button button-primary">', $html );
+		$this->assertStringContainsString( '<table class="form-table" role="presentation">', $html );
+	}
+
+	/**
 	 * The expiry date is an optional date field, empty by default, from tomorrow to the year 9999.
 	 */
 	public function test_expiry_date_field_is_optional_and_empty(): void {
