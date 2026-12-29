@@ -404,6 +404,7 @@ final class PluginBootstrapTest extends FGCBG_Test_Case {
 		$this->assertStringContainsString( 'notice-error', $notice );
 		$this->assertStringContainsString( 'requires WooCommerce to be installed and active', $notice );
 		$this->assertStringContainsString( 'href="https://woocommerce.com/"', $notice );
+		$this->assertStringContainsString( 'WooCommerce <span class="screen-reader-text">(opens in a new tab)</span></a>', $notice );
 
 		$this->set_test_current_user_can( false );
 		$this->assertSame( '', $this->capture_notice( $plugin, 'woocommerce_missing_notice' ), 'Users who cannot activate plugins do not see the notice.' );

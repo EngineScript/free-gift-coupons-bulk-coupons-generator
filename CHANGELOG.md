@@ -7,8 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **After a Run**: The message about a run now stands between the button and the codes, and the page scrolls there, so the message, the codes, and the copy and download buttons are on the screen together. Before, the page scrolled up to a message above the form, and the codes were below the screen.
+- **Generate Button**: The button now has the size and the colors of the other WordPress buttons, including the color scheme of the user. It had its own blue and was taller.
+- **Motion**: Messages appear faster, and the warning about gifts that cannot be given yet appears like the others. The progress bar moves without a new page layout for each step, and stands still for people who ask their system for less motion.
+
 ### Fixed
 
+- **Progress of a New Run**: A run now starts with an empty bar and "0 of" its own number of coupons. Before, it showed the numbers of the run before it until the first 10 coupons were made, and the bar ran backwards.
+- **Progress After a Run**: The words beside the progress bar now say that a run finished or stopped. Before, they kept saying "Generating coupons".
+- **One Coupon**: The message after a run no longer says "1 coupons".
+- **Prefix Length**: The text under the prefix field now says that a prefix has up to 8 letters and digits. Before, a longer one was cut without an explanation.
+- **Narrow Phones**: On a screen 320 pixels wide, the fields and their texts now stay inside the white card, and the page no longer scrolls sideways.
+- **Links to Other Sites**: Links that open a new tab now say so to screen reader users.
+- **Right-to-Left Languages**: The colored edges, the spacing, and the progress bar now follow the reading direction.
 - **Changes During a Run**: Every coupon of a run is now made from the products, prefix, code length, and expiry date the run started with, and the form is locked until the run ends. Before, each request of 10 coupons read the form again, so a change during the run gave the later coupons other gifts, codes, or expiry dates.
 - **Long Product Names**: The names of selected products now wrap inside the product field. Before, a long name ran past its edge and was cut off.
 - **Long Messages**: A message is now shown in full. Before, it was cut off at 500 characters, which could leave out products from the list of those that cannot be gifted yet.

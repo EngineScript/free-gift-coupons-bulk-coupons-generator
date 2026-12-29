@@ -75,7 +75,7 @@ final readonly class FGCBG_Admin_Page {
 
 		<form class="fgcbg-form">
 
-			<table class="form-table">
+			<table class="form-table" role="presentation">
 				<?php $this->render_product_selection_field(); ?>
 				<?php $this->render_coupon_count_field(); ?>
 				<?php $this->render_coupon_prefix_field(); ?>
@@ -84,7 +84,7 @@ final readonly class FGCBG_Admin_Page {
 			</table>
 
 			<p class="submit">
-				<button type="submit" class="button-primary">
+				<button type="submit" class="button button-primary">
 					<?php esc_html_e( 'Generate Free Gift Coupons', 'free-gift-bulk-coupon-generator' ); ?>
 				</button>
 			</p>
@@ -196,7 +196,13 @@ final readonly class FGCBG_Admin_Page {
 				<input type="text" name="coupon_prefix" id="coupon_prefix"
 						class="regular-text" maxlength="<?php echo esc_attr( (string) FGCBG_Coupon_Generator::MAX_PREFIX_LENGTH ); ?>" placeholder="<?php esc_attr_e( 'e.g. gift', 'free-gift-bulk-coupon-generator' ); ?>" aria-describedby="coupon-prefix-description">
 				<p class="description" id="coupon-prefix-description">
-					<?php esc_html_e( 'Optional prefix for coupon codes (e.g. gift). Coupon codes are stored in lower case.', 'free-gift-bulk-coupon-generator' ); ?>
+					<?php
+					printf(
+						/* translators: %d: Maximum prefix length. */
+						esc_html__( 'Optional prefix for coupon codes (e.g. gift): up to %d letters and digits. Coupon codes are stored in lower case.', 'free-gift-bulk-coupon-generator' ),
+						esc_html( (string) FGCBG_Coupon_Generator::MAX_PREFIX_LENGTH )
+					);
+					?>
 				</p>
 			</td>
 		</tr>
@@ -224,7 +230,7 @@ final readonly class FGCBG_Admin_Page {
 					<?php
 					printf(
 						/* translators: 1: Minimum random code length, 2: Maximum random code length, 3: Maximum prefix length, 4: Maximum total coupon code length. */
-						esc_html__( 'Number of random characters after the optional prefix (%1$d-%2$d characters). With a %3$d-character prefix, the total coupon code is at most %4$d characters.', 'free-gift-bulk-coupon-generator' ),
+						esc_html__( 'Number of random characters after the optional prefix (%1$d-%2$d characters). With a prefix of %3$d characters, the total coupon code is at most %4$d characters.', 'free-gift-bulk-coupon-generator' ),
 						esc_html( (string) FGCBG_Coupon_Generator::MIN_CODE_LENGTH ),
 						esc_html( (string) FGCBG_Coupon_Generator::MAX_CODE_LENGTH ),
 						esc_html( (string) FGCBG_Coupon_Generator::MAX_PREFIX_LENGTH ),
@@ -306,10 +312,12 @@ final readonly class FGCBG_Admin_Page {
 			<p class="fgcbg-repo-link">
 				<a href="https://github.com/EngineScript/free-gift-coupons-bulk-coupons-generator" target="_blank" rel="noopener noreferrer">
 					<?php esc_html_e( 'View on GitHub', 'free-gift-bulk-coupon-generator' ); ?>
+					<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'free-gift-bulk-coupon-generator' ); ?></span>
 				</a>
 				|
 				<a href="https://github.com/EngineScript/free-gift-coupons-bulk-coupons-generator/issues" target="_blank" rel="noopener noreferrer">
 					<?php esc_html_e( 'Report Issues', 'free-gift-bulk-coupon-generator' ); ?>
+					<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'free-gift-bulk-coupon-generator' ); ?></span>
 				</a>
 			</p>
 		</div>

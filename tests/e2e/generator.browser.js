@@ -123,8 +123,27 @@ async function longName( browser ) {
 			return { choice: choice.getBoundingClientRect().right - field.right, text: text.getBoundingClientRect().right - field.right };
 		} );
 		check( `a long product name stays inside its field at ${ width } pixels`, over.choice <= 0 && over.text <= 0, over );
+		const wide = await page.locator( '.fgcbg-main-content' ).evaluate( ( card ) => {
+			const edge = card.getBoundingClientRect().right;
+			const root = document.documentElement;
+			const outside = [ ...card.querySelectorAll( '.form-table, input, .select2-container, .description, button' ) ].filter( ( element ) => element.checkVisibility() && element.getBoundingClientRect().right > edge );
+			return { outside: outside.map( ( element ) => element.id || element.className ), page: root.scrollWidth - root.clientWidth };
+		} );
+		check( `the form stays inside its card, and the card on the page, at ${ width } pixels`, wide.outside.length === 0 && wide.page === 0, wide );
 	}
 	await axe( page, 'the form on a narrow screen' );
+}
+
+/**
+ * Whether the message about a run, the codes, and the last button below them share the screen.
+ *
+ * @return {boolean} True when all of them can be seen.
+ */
+function resultsInView() {
+	return [ '.fgcbg-success-message', '#fgcbg-generated-codes', '#fgcbg-download-csv' ].every( ( selector ) => {
+		const { bottom, top } = document.querySelector( selector ).getBoundingClientRect();
+		return top >= 0 && bottom <= globalThis.innerHeight;
+	} );
 }
 
 /* A run of three requests: its codes, its notices, copying, downloads, and what is stored. */
@@ -145,9 +164,12 @@ async function wholeRun( browser, engine ) {
 	const before = stored( 'count' );
 	const { codes, success, warning, error } = await generate( page );
 	check( 'a run of 25 is sent as 10, 10, and 5', sizes.join() === '10,10,5', sizes );
-	check( 'the screen reports success alone', success.join() === 'Successfully generated 25 coupons.' && warning.length === 0 && error.length === 0, { success, warning, error } );
+	check( 'the screen reports success alone', success.join() === 'Coupons generated: 25. Copy or download the codes below.' && warning.length === 0 && error.length === 0, { success, warning, error } );
 	check( 'it lists 25 different codes with the prefix and 12 characters', new Set( codes ).size === 25 && codes.every( ( code ) => code.length === 15 && code.startsWith( 'e2e' ) && CODE.test( code.slice( 3 ) ) ), codes );
-	check( 'the progress bar is at 100', await page.locator( '#fgcbg-progress-bar' ).getAttribute( 'aria-valuenow' ) === '100' );
+	const bar = page.locator( '#fgcbg-progress-bar' );
+	const words = page.locator( '#fgcbg-progress-text' );
+	check( 'the progress bar is at 100, and its words say that the run is over', await bar.getAttribute( 'aria-valuenow' ) === '100' && await words.innerText() === 'Finished: 25 of 25', await words.innerText() );
+	check( 'the message and the codes are on the screen together', await page.waitForFunction( resultsInView, null, { timeout: 5000 } ).then( () => true, () => false ) );
 	await axe( page, 'the screen after a run' );
 
 	const coupons = stored( 'coupon', ...codes );
@@ -189,8 +211,21 @@ async function wholeRun( browser, engine ) {
 	await axe( page, 'the screen after a refused copy' );
 
 	await page.locator( '#number_of_coupons' ).fill( '1' );
-	const second = await generate( page );
-	check( 'a second run replaces the codes and the notice', second.codes.length === 1 && ! codes.includes( second.codes[ 0 ] ) && second.success.join() === 'Successfully generated 1 coupons.', second );
+	let release;
+	const held = new Promise( ( resolve ) => {
+		release = resolve;
+	} );
+	await intercept( page, async ( route ) => {
+		await held;
+		await route.continue();
+	} );
+	const running = generate( page );
+	await page.locator( '.fgcbg-form.loading' ).waitFor();
+	const begin = await bar.evaluate( ( element ) => ( { moving: element.getAnimations().length, width: element.getBoundingClientRect().width } ) );
+	check( 'a second run starts with an empty bar and its own words', begin.width === 0 && begin.moving === 0 && await words.innerText() === 'Generating coupons: 0 of 1', { ...begin, words: await words.innerText() } );
+	release();
+	const second = await running;
+	check( 'it replaces the codes and the notice', second.codes.length === 1 && ! codes.includes( second.codes[ 0 ] ) && second.success.join() === 'Coupons generated: 1. Copy or download the codes below.', second );
 	check( 'the run caused no script error', errors.length === 0, errors );
 }
 
@@ -226,6 +261,7 @@ async function failures( browser ) {
 	await intercept( page, ( route, number ) => ( number === 1 ? route.continue() : route.fulfill( { status: 500, contentType: 'application/json', body: JSON.stringify( { success: false, data: { message: 'The database is away.' } } ) } ) ) );
 	const partial = await generate( page );
 	check( 'a run that fails halfway shows the error and keeps the codes it has', partial.error.join() === 'The database is away.' && partial.success.length === 0 && partial.codes.length === 10, partial );
+	check( 'the words beside the bar say where it stopped', await page.locator( '#fgcbg-progress-text' ).innerText() === 'Stopped: 10 of 20' );
 	check( 'those ten coupons exist', Object.values( stored( 'coupon', ...partial.codes ) ).every( Boolean ) );
 	await page.unroute( '**/admin-ajax.php' );
 
