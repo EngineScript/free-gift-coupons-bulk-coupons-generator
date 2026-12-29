@@ -146,7 +146,7 @@
 		const notice = createElement( 'div', { class: className } );
 		const paragraph = createElement( 'p' );
 
-		paragraph.textContent = String( text ).slice( 0, 500 );
+		paragraph.textContent = String( text );
 		notice.append( paragraph );
 
 		return notice;
@@ -176,9 +176,18 @@
 				submitButton: form?.querySelector( selectors.submitButton ) ?? null,
 			} );
 
+			// What the user fills in; a run locks these fields until it ends.
+			this.fields = Object.freeze( [
+				this.elements.products,
+				this.elements.couponCount,
+				this.elements.prefix,
+				this.elements.codeLength,
+				this.elements.expiryDate,
+			].filter( Boolean ) );
+
 			// Kept as a property so the same function can be added and removed.
 			this.onBeforeUnload = ( event ) => this.warnBeforeUnload( event );
-			this.submitButtonHadFocus = false;
+			this.focusedControl = null;
 			this.copyStatusTimer = 0;
 		}
 
@@ -261,6 +270,8 @@
 		 */
 		async runBatchGeneration( total ) {
 			const state = {
+				// Read once, so that every coupon of the run is made from the same choices.
+				choices: this.readChoices(),
 				collectedCodes: [],
 				generated: 0,
 				remaining: total,
@@ -280,14 +291,31 @@
 			}
 		}
 
+		/**
+		 * Read what the coupons of a run are made from.
+		 *
+		 * @return {{fields: Object, productIds: string[]}} Request fields, and the selected products.
+		 */
+		readChoices() {
+			return {
+				fields: {
+					coupon_code_length: this.elements.codeLength?.value ?? '',
+					coupon_expiry_date: this.elements.expiryDate?.value ?? '',
+					coupon_prefix: this.elements.prefix?.value ?? '',
+				},
+				productIds: this.getSelectedProductIds(),
+			};
+		}
+
 		/** Prepare the form controls before batch generation begins. */
 		prepareBatchGeneration() {
 			this.elements.form.classList.add( 'loading' );
 			globalThis.addEventListener( 'beforeunload', this.onBeforeUnload );
-			// A disabled button loses keyboard focus; remember it so the run can give it back.
-			const { submitButton } = this.elements;
-			this.submitButtonHadFocus = submitButton.ownerDocument.activeElement === submitButton;
+			// A disabled control loses keyboard focus; remember which one had it, so the run can give it back.
+			const { activeElement } = this.elements.form.ownerDocument;
+			this.focusedControl = [ ...this.fields, this.elements.submitButton ].includes( activeElement ) ? activeElement : null;
 			this.setSubmitButtonDisabled( true );
+			this.setFieldsDisabled( true );
 			this.setProgressVisible( true );
 			this.setResultsVisible( false );
 			this.clearGeneratedCodes();
@@ -317,7 +345,7 @@
 		 */
 		async generateCouponBatch( state ) {
 			const batchSize = Math.min( BATCH_SIZE, state.remaining );
-			const response = await this.sendBatchRequest( batchSize );
+			const response = await this.sendBatchRequest( batchSize, state.choices );
 
 			if ( response === 0 || response === -1 ) {
 				this.showErrorMessage( message( 'session_expired' ) );
@@ -404,7 +432,8 @@
 			this.elements.form.classList.remove( 'loading' );
 			globalThis.removeEventListener( 'beforeunload', this.onBeforeUnload );
 			this.setSubmitButtonDisabled( false );
-			this.restoreSubmitButtonFocus();
+			this.setFieldsDisabled( false );
+			this.restoreFocus();
 
 			if ( state.generated > 0 ) {
 				this.showBatchResults( state );
@@ -439,23 +468,21 @@
 		}
 
 		/**
-		 * Return keyboard focus to the submit button after a run.
+		 * Return keyboard focus after a run to the button or field that had it as the run began.
 		 *
-		 * Only when the button had focus as the run began and nothing else has
-		 * taken focus since, so focus is never pulled away from where the user
-		 * has moved it.
+		 * Only when nothing else has taken focus since, so focus is never
+		 * pulled away from where the user has moved it.
 		 *
 		 * @return {void}
 		 */
-		restoreSubmitButtonFocus() {
+		restoreFocus() {
 			const { activeElement } = document;
-			const focusWasLost = ! activeElement || activeElement === document.body || activeElement === this.elements.submitButton;
 
-			if ( this.submitButtonHadFocus && focusWasLost ) {
-				this.elements.submitButton?.focus();
+			if ( ! activeElement || activeElement === document.body || activeElement === this.focusedControl ) {
+				this.focusedControl?.focus();
 			}
 
-			this.submitButtonHadFocus = false;
+			this.focusedControl = null;
 		}
 
 		/**
@@ -467,6 +494,20 @@
 		setSubmitButtonDisabled( disabled ) {
 			if ( this.elements.submitButton ) {
 				this.elements.submitButton.disabled = disabled;
+			}
+		}
+
+		/**
+		 * Lock or unlock the fields the coupons are made from.
+		 *
+		 * WooCommerce's enhanced select follows the state of the product field by itself.
+		 *
+		 * @param {boolean} disabled - Whether the fields are disabled.
+		 * @return {void}
+		 */
+		setFieldsDisabled( disabled ) {
+			for ( const field of this.fields ) {
+				field.disabled = disabled;
 			}
 		}
 
@@ -514,20 +555,19 @@
 		/**
 		 * Send a single batch AJAX request.
 		 *
-		 * @param {number} batchSize - Number of coupons for this batch.
+		 * @param {number}                                 batchSize - Number of coupons for this batch.
+		 * @param {{fields: Object, productIds: string[]}} choices   - What the coupons are made from, from readChoices().
 		 * @return {Promise<Object>} Parsed JSON response.
 		 */
-		async sendBatchRequest( batchSize ) {
+		async sendBatchRequest( batchSize, choices ) {
 			const body = new URLSearchParams( {
+				...choices.fields,
 				action: 'fgcbg_generate_batch',
 				batch_size: String( batchSize ),
-				coupon_code_length: this.elements.codeLength?.value ?? '',
-				coupon_expiry_date: this.elements.expiryDate?.value ?? '',
-				coupon_prefix: this.elements.prefix?.value ?? '',
 				nonce: message( 'nonce' ),
 			} );
 
-			for ( const productId of this.getSelectedProductIds() ) {
+			for ( const productId of choices.productIds ) {
 				body.append( 'product_ids[]', productId );
 			}
 

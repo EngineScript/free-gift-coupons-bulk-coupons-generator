@@ -13,6 +13,7 @@ const { BASE, GENERATOR, axe, check, chooseProduct, cli, createCodes, generate, 
 
 const engines = process.argv[ 2 ] ? [ process.argv[ 2 ] ] : [ 'chromium', 'firefox', 'webkit' ];
 const CODE = /^[a-hj-km-np-z2-9]+$/;
+const FIELDS = '#fgcbg_product_ids, #number_of_coupons, #coupon_prefix, #coupon_code_length, #coupon_expiry_date';
 const ONE_MUG = [ [ 'product_ids[]', String( ids.mug ) ], [ 'batch_size', '1' ] ];
 
 /**
@@ -61,6 +62,9 @@ async function form( browser ) {
 	check( 'the settings notice stays hidden', await page.locator( '#fgcbg-config-error' ).isHidden() );
 	check( 'the earliest expiry date is tomorrow in the shop\'s time zone', await page.locator( '#coupon_expiry_date' ).getAttribute( 'min' ) === day( 1 ) );
 	await axe( page, 'the empty form' );
+	// Before a product is chosen: WooCommerce's search field takes the focus back a moment after that.
+	await page.locator( '#coupon_prefix' ).pressSequentially( 'Gift-1 & more' );
+	check( 'the prefix keeps eight lower-case letters and digits', await page.locator( '#coupon_prefix' ).inputValue() === 'gift1mor' );
 
 	const refused = await generate( page );
 	check( 'a missing product is reported', refused.error.join() === 'Please select at least one product.', refused );
@@ -71,8 +75,6 @@ async function form( browser ) {
 	await chooseProduct( page, 'Gift Mug' );
 	check( 'choosing a product takes the mark away', await page.locator( '[aria-invalid="true"], .fgcbg-invalid' ).count() === 0 );
 
-	await page.locator( '#coupon_prefix' ).pressSequentially( 'Gift-1 & more' );
-	check( 'the prefix keeps eight lower-case letters and digits', await page.locator( '#coupon_prefix' ).inputValue() === 'gift1mor' );
 	const count = page.locator( '#number_of_coupons' );
 	await count.fill( '60' );
 	check( 'more than 50 coupons shows a caution', ( await page.locator( '#coupon-count-warning' ).innerText() ).includes( 'may take some time' ) );
@@ -104,6 +106,25 @@ async function form( browser ) {
 	await page.locator( '.fgcbg-form .button-primary' ).click();
 	check( 'refusing it creates nothing', stored( 'count' ) === before && await page.locator( '.fgcbg-form.loading' ).count() === 0 );
 	check( 'the form caused no script error', errors.length === 0, errors );
+}
+
+/* A product with a long name, on a wide and a narrow screen. */
+async function longName( browser ) {
+	const { page } = await login( browser );
+	await openGenerator( page );
+	await chooseProduct( page, 'Stoneware', 'Handmade Stoneware' );
+	for ( const width of [ 1280, 320 ] ) {
+		await page.setViewportSize( { width, height: 900 } );
+		const over = await page.evaluate( () => {
+			const field = document.querySelector( '.fgcbg-form .select2-selection' ).getBoundingClientRect();
+			const choice = document.querySelector( '.fgcbg-form .select2-selection__choice' );
+			const text = document.createRange();
+			text.selectNodeContents( choice );
+			return { choice: choice.getBoundingClientRect().right - field.right, text: text.getBoundingClientRect().right - field.right };
+		} );
+		check( `a long product name stays inside its field at ${ width } pixels`, over.choice <= 0 && over.text <= 0, over );
+	}
+	await axe( page, 'the form on a narrow screen' );
 }
 
 /* A run of three requests: its codes, its notices, copying, downloads, and what is stored. */
@@ -227,6 +248,12 @@ async function failures( browser ) {
 	} );
 	await page.locator( '.fgcbg-form .button-primary' ).click();
 	check( 'the button is off during a run', await page.locator( '.fgcbg-form .button-primary' ).isDisabled() );
+	const locked = await page.locator( FIELDS ).evaluateAll( ( fields ) => fields.map( ( field ) => field.disabled ) );
+	check( 'so are the fields, the product search among them', locked.length === 5 && locked.every( Boolean ) && await page.locator( '.fgcbg-form .select2-container--disabled' ).count() === 1, locked );
+	// What a script or an extension writes into a locked field does not reach the run's later requests.
+	await page.locator( '#coupon_prefix' ).evaluate( ( field ) => {
+		field.value = 'later';
+	} );
 	const question = page.waitForEvent( 'dialog' );
 	await page.evaluate( () => {
 		setTimeout( () => globalThis.location.assign( '/wp-admin/' ), 0 );
@@ -237,6 +264,8 @@ async function failures( browser ) {
 	release();
 	const stayed = await runResult( page );
 	check( 'staying lets the run finish', stayed.codes.length === 20 && stayed.success.length === 1, stayed );
+	check( 'all its coupons are made from the choices it started with', stayed.codes.every( ( code ) => code.length === 12 ), stayed.codes );
+	check( 'the fields are free again after it', ( await page.locator( FIELDS ).evaluateAll( ( fields ) => fields.map( ( field ) => field.disabled ) ) ).every( ( disabled ) => ! disabled ) && await page.locator( '.fgcbg-form .select2-container--disabled' ).count() === 0 );
 	await page.unroute( '**/admin-ajax.php' );
 
 	const outdated = await request( page, [ ...ONE_MUG, [ 'nonce', '0123456789' ] ] );
@@ -244,6 +273,22 @@ async function failures( browser ) {
 	await context.clearCookies();
 	const loggedOut = await generate( page );
 	check( 'a session that has ended asks to reload the page', loggedOut.error.join().includes( 'Your session has expired' ), loggedOut );
+}
+
+/* Loading the page again during a run. Firefox keeps the state of the fields of a page it reloads. */
+async function reloadDuringRun( browser ) {
+	const { page } = await login( browser );
+	await openGenerator( page );
+	await chooseProduct( page, 'Gift Mug' );
+	await page.locator( '#number_of_coupons' ).fill( '1' );
+	await intercept( page, () => undefined );
+	await page.locator( '.fgcbg-form .button-primary' ).click();
+	await page.locator( '.fgcbg-form.loading' ).waitFor();
+	page.once( 'dialog', ( dialog ) => dialog.accept() );
+	await page.reload();
+	await page.locator( '.fgcbg-form .select2-container' ).waitFor();
+	const off = await page.locator( `${ FIELDS }, .fgcbg-form .button-primary` ).evaluateAll( ( fields ) => fields.filter( ( field ) => field.disabled ).map( ( field ) => field.id || field.className ) );
+	check( 'the form can be used after a reload during a run', off.length === 0 && await page.locator( '.fgcbg-form .select2-container--disabled' ).count() === 0, off );
 }
 
 /**
@@ -423,9 +468,11 @@ async function missingPlugins( browser ) {
 
 run( 'generator', engines, {
 	'the form': form,
+	'a long product name': longName,
 	'a whole run': wholeRun,
 	'unusual gifts': unusualGifts,
 	'failures during a run': failures,
+	'a reload during a run': reloadDuringRun,
 	'keyboard use': keyboard,
 	'without JavaScript': withoutScript,
 	'direct requests': requests,

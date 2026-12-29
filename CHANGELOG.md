@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Changes During a Run**: Every coupon of a run is now made from the products, prefix, code length, and expiry date the run started with, and the form is locked until the run ends. Before, each request of 10 coupons read the form again, so a change during the run gave the later coupons other gifts, codes, or expiry dates.
+- **Long Product Names**: The names of selected products now wrap inside the product field. Before, a long name ran past its edge and was cut off.
+- **Long Messages**: A message is now shown in full. Before, it was cut off at 500 characters, which could leave out products from the list of those that cannot be gifted yet.
+
 ## [1.11.2] - 2026-12-27
 
 ### Fixed

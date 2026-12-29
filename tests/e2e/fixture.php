@@ -56,6 +56,7 @@ $ids = [
 	'paid'         => fgcbg_e2e_product( 'Paid Notebook', '20' ),
 	'mug'          => fgcbg_e2e_product( 'Gift Mug', '15' ),
 	'stickers'     => fgcbg_e2e_product( 'Sticker Pack', '5' ),
+	'long_name'    => fgcbg_e2e_product( 'Handmade Stoneware Breakfast Mug with Reactive Glaze, 400 ml, Forest Green, Set of Two in a Recycled Gift Box', '40' ),
 	'markup'       => fgcbg_e2e_product( 'Tote <b>Bag</b> & "Co"', '9' ),
 	'no_price'     => fgcbg_e2e_product( 'No Price Pin', '' ),
 	'draft'        => fgcbg_e2e_product( 'Unreleased Lamp', '12', [ 'status' => 'draft' ] ),

@@ -105,6 +105,15 @@
 	width: 300px;
 }
 
+/* A long product name wraps inside the field instead of running past its edge. */
+/* stylelint-disable-next-line selector-class-pattern -- The names are those of WooCommerce's enhanced select. */
+.fgcbg-form .select2-selection--multiple .select2-selection__choice {
+	box-sizing: border-box;
+	max-width: calc(100% - 10px);
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
 .fgcbg-form .description {
 	color: var(--fgcbg-color-text-secondary);
 	font-style: italic;

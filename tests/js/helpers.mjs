@@ -301,6 +301,21 @@ export function submitForm( view ) {
 }
 
 /**
+ * Move focus to nothing, as a browser does when the control that has it becomes disabled.
+ *
+ * jsdom leaves focus on a disabled control and refuses to blur it, so focus goes through a link.
+ *
+ * @param {Object} view - Value returned by loadPage().
+ * @return {void}
+ */
+export function loseFocus( view ) {
+	const link = view.document.querySelector( '.fgcbg-repo-link a' );
+
+	link.focus();
+	link.blur();
+}
+
+/**
  * Wait until a condition holds, or fail after a time limit.
  *
  * @param {() => boolean} condition - Returns true when done.
