@@ -9,6 +9,7 @@ import {
 	enhanceProducts,
 	formatted,
 	loadPage,
+	loseFocus,
 	notices,
 	okResponse,
 	page,
@@ -269,7 +270,7 @@ test( 'a warning from the server is shown once, after the success notice, and cl
 	assert.deepEqual( notices( view, 'warning' ), [] );
 } );
 
-test( 'keyboard focus returns to the submit button after a run, unless the user moved it', async () => {
+test( 'keyboard focus returns to the button or field that had it, unless the user moved it', async () => {
 	let release;
 	function pending() {
 		return new Promise( ( resolve ) => {
@@ -285,14 +286,13 @@ test( 'keyboard focus returns to the submit button after a run, unless the user 
 	view.submit.focus();
 	submitForm( view );
 	await waitFor( () => typeof release === 'function' );
-	view.prefix.focus();
-	view.prefix.blur();
+	loseFocus( view );
 	assert.equal( view.document.activeElement, view.document.body );
 	release();
 	await waitForRun( view );
 	assert.equal( view.document.activeElement, view.submit );
 
-	// The user moved to another field during the run: focus stays there.
+	// The user moved elsewhere during the run: focus stays there.
 	release = undefined;
 	view = await loadPage( { responses: [ pending ] } );
 	selectProducts( view, [ '123' ] );
@@ -300,12 +300,13 @@ test( 'keyboard focus returns to the submit button after a run, unless the user 
 	view.submit.focus();
 	submitForm( view );
 	await waitFor( () => typeof release === 'function' );
-	view.prefix.focus();
+	const link = view.document.querySelector( '.fgcbg-repo-link a' );
+	link.focus();
 	release();
 	await waitForRun( view );
-	assert.equal( view.document.activeElement, view.prefix );
+	assert.equal( view.document.activeElement, link );
 
-	// The run began from a field, not from the button: focus is not moved.
+	// The run began from a field, not from the button: focus returns to that field.
 	release = undefined;
 	view = await loadPage( { responses: [ pending ] } );
 	selectProducts( view, [ '123' ] );
@@ -313,9 +314,68 @@ test( 'keyboard focus returns to the submit button after a run, unless the user 
 	view.count.focus();
 	submitForm( view );
 	await waitFor( () => typeof release === 'function' );
+	loseFocus( view );
 	release();
 	await waitForRun( view );
 	assert.equal( view.document.activeElement, view.count );
+} );
+
+test( 'every coupon of a run is made from the choices the run began with', async () => {
+	let release;
+	function pending() {
+		return new Promise( ( resolve ) => {
+			release = () => resolve( okResponse( 10, 0 ) );
+		} );
+	}
+
+	view = await loadPage( { responses: [ pending, okResponse( 5, 10 ), okResponse( 1 ) ] } );
+	const fields = [ view.products, view.count, view.prefix, view.codeLength, view.expiryDate ];
+	selectProducts( view, [ '123', '456' ] );
+	setField( view, view.count, '15' );
+	setField( view, view.prefix, 'gift' );
+	setField( view, view.codeLength, '14' );
+	setField( view, view.expiryDate, '2030-06-15' );
+	assert.ok( fields.every( ( field ) => ! field.disabled ), 'The fields can be used before the run.' );
+	submitForm( view );
+	await waitFor( () => typeof release === 'function' );
+
+	assert.ok( fields.every( ( field ) => field.disabled ), 'The fields are locked during the run.' );
+
+	// Another script, or the browser's tools, can still change a locked field.
+	view.prefix.value = 'other';
+	view.codeLength.value = '8';
+	view.expiryDate.value = '2031-01-01';
+	selectProducts( view, [ '789' ] );
+	release();
+	await waitForRun( view );
+
+	assert.equal( view.requests.length, 2 );
+	for ( const { body, products } of view.requests ) {
+		assert.deepEqual( products, [ '123', '456' ] );
+		assert.equal( body.coupon_prefix, 'gift' );
+		assert.equal( body.coupon_code_length, '14' );
+		assert.equal( body.coupon_expiry_date, '2030-06-15' );
+	}
+	assert.ok( fields.every( ( field ) => ! field.disabled ), 'The fields can be used again.' );
+
+	// The next run reads the form again.
+	setField( view, view.count, '1' );
+	submitForm( view );
+	await waitForRun( view );
+	assert.equal( view.requests.at( -1 ).body.coupon_prefix, 'other' );
+	assert.deepEqual( view.requests.at( -1 ).products, [ '123', '456', '789' ] );
+} );
+
+test( 'the fields can be used again after a run that failed', async () => {
+	view = await loadPage( { responses: [ new Error( 'offline' ) ] } );
+	selectProducts( view, [ '123' ] );
+	submitForm( view );
+	await waitForRun( view );
+
+	assert.equal( notices( view, 'error' ).length, 1 );
+	for ( const field of [ view.products, view.count, view.prefix, view.codeLength, view.expiryDate ] ) {
+		assert.equal( field.disabled, false, field.id );
+	}
 } );
 
 test( 'more than 25 coupons asks first, and nothing is sent when declined', async () => {
@@ -995,13 +1055,16 @@ test( 'a count that is not a number ends the run as a failure', async () => {
 	assert.equal( view.document.querySelector( '#fgcbg-results' ).hidden, true );
 } );
 
-test( 'a long server message is cut to 500 characters', async () => {
-	view = await loadPage( { responses: [ { success: false, data: { message: 'x'.repeat( 620 ) } } ] } );
+test( 'a long server message is shown in full', async () => {
+	const names = Array.from( { length: 20 }, ( _, index ) => `Gift product with a long name, number ${ index + 1 }` ).join( ', ' );
+
+	view = await loadPage( { responses: [ { success: false, data: { message: names } } ] } );
 	selectProducts( view, [ '123' ] );
 	submitForm( view );
 	await waitForRun( view );
 
-	assert.equal( notices( view, 'error' )[ 0 ].length, 500 );
+	assert.ok( names.length > 500 );
+	assert.deepEqual( notices( view, 'error' ), [ names ] );
 } );
 
 test( 'a warning that is not text is ignored', async () => {
@@ -1018,7 +1081,7 @@ test( 'a warning that is not text is ignored', async () => {
 	assert.deepEqual( notices( view, 'warning' ), [] );
 } );
 
-test( 'a run that began in a field does not move focus to the button afterwards', async () => {
+test( 'a run that began with focus on nothing does not move focus afterwards', async () => {
 	let release;
 	function pending() {
 		return new Promise( ( resolve ) => {
@@ -1029,11 +1092,8 @@ test( 'a run that began in a field does not move focus to the button afterwards'
 	view = await loadPage( { responses: [ pending ] } );
 	selectProducts( view, [ '123' ] );
 	setField( view, view.count, '1' );
-	view.count.focus();
 	submitForm( view );
 	await waitFor( () => typeof release === 'function' );
-	// Focus is lost for a reason of the user's own, for example a click on the page background.
-	view.count.blur();
 	assert.equal( view.document.activeElement, view.document.body );
 	release();
 	await waitForRun( view );

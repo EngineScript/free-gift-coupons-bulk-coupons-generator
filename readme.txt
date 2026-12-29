@@ -116,6 +116,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 == Changelog ==
 
+= Unreleased =
+
+**Fixed:**
+
+* Every coupon of a run is made from the choices the run started with, and the form is locked until the run ends. Before, a change during the run gave the later coupons other gifts, codes, or expiry dates.
+* The names of selected products wrap inside the product field instead of being cut off.
+* Long messages, such as the list of products that cannot be gifted yet, are shown in full.
+
 = 1.11.2 =
 
 **Fixed:**
